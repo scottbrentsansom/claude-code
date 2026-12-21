@@ -102,8 +102,9 @@ public class Hangman extends JFrame {
             for (int col = 0; col < letters.length(); col++) {
                 char c = letters.charAt(col);
                 JButton btn = new JButton(String.valueOf(c).toUpperCase());
-                btn.setPreferredSize(new Dimension(36, 36));
-                btn.setFont(new Font("SansSerif", Font.BOLD, 13));
+                btn.setPreferredSize(new Dimension(40, 40));
+                btn.setFont(new Font("SansSerif", Font.BOLD, 14));
+                btn.setMargin(new Insets(0, 0, 0, 0));
                 btn.setBackground(new Color(60, 60, 80));
                 btn.setForeground(Color.WHITE);
                 btn.setFocusPainted(false);
