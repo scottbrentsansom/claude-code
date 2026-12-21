@@ -2,7 +2,16 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-## Commands
+The repo holds two independent versions of Hangman:
+
+- `hangman/` — Java Swing desktop version
+- `hangman-vuejs/` — Vue 3 + Vite browser version ("SuperHangman")
+
+They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
+
+## Java version (`hangman/`)
+
+### Commands
 
 ```bash
 # Compile
@@ -15,11 +24,48 @@ java -cp hangman Hangman
 
 There is no build tool (Maven/Gradle), test framework, or linter configured.
 
-## Structure
+### Structure
 
-Single-file Java console application in `hangman/Hangman.java`. All game logic lives in one class:
+Single-file Swing GUI in `hangman/Hangman.java`. The `Hangman` class extends `JFrame` and holds both game state and UI; it is event-driven, with no game loop.
 
-- `main` — game loop with play-again prompt
-- `playGame` — single round: word selection, letter guessing, win/loss detection
-- `WORDS` — hardcoded word bank (programming terms)
-- `HANGMAN_STAGES` — 7-stage ASCII art array indexed by wrong-guess count
+- `main` — creates the window on the Swing event thread (`SwingUtilities.invokeLater`)
+- `WORDS` / `MAX_WRONG` — hardcoded word bank (programming terms) and the 6-wrong-guess limit
+- Game state fields — `word`, `display` (`char[]` with `_` for unrevealed letters), `guessed` (`Set<Character>`), `wrongGuesses`
+- `buildUI` / `buildKeyboard` — lay out the window: drawing on the left; word, status and guessed-letters labels, a QWERTY grid of 26 letter buttons, and a "New Game" button on the right. `letterButtons` is indexed by `c - 'a'`, not keyboard position
+- `startNewGame` — picks a random word, resets state and re-enables the letter buttons
+- `handleGuess` — called by each letter button: reveals matches or counts a miss, colours the button green or red and disables it, then checks for a win (`isWordSolved`) or loss
+- `endGame` — disables the keyboard and shows the win message, or reveals the word on a loss
+- `refresh` — redraws the labels and the drawing from current state; call it after any state change
+- `HangmanCanvas` — nested `JPanel` that paints the gallows and one body part per wrong guess (stages 0–6) with `Graphics2D`; `setStage` then `repaint` to update it
+
+Input is mouse-only: the letter buttons are the only way to guess, with no physical-keyboard handling. `buildKeyboard` declares two unused locals (`rows`, `rowLengths`).
+
+## Vue version (`hangman-vuejs/`)
+
+### Commands
+
+Run these from `hangman-vuejs/`:
+
+```bash
+npm install
+npm run dev      # dev server at http://localhost:5173
+npm run build    # production build into dist/
+npm run preview  # serve the production build
+```
+
+There is no test framework or linter configured; `npm run build` is the only automated check.
+
+### Structure
+
+- `src/App.vue` — all game state and logic (Composition API, `<script setup>`): word selection, guessed-letter set, computed win/loss/wrong-count, win/loss tally, on-screen keyboard, and a global `keydown` listener (letters guess, Enter starts a new round after a game ends)
+- `src/components/HangmanFigure.vue` — SVG gallows; takes a `wrong` prop and reveals one body part per wrong guess
+- `src/words.js` — `WORDS` word bank and `MAX_WRONG`
+- `src/style.css` — page-level styles (pink `#ffc0cb` background, green `#1b7a2e` text)
+- `index.html` — Vite entry; holds the browser tab `<title>`
+
+The heading "SuperHangman" is in `App.vue`; the tab title is in `index.html`. Keep them in step.
+
+### Gotchas
+
+- The repo lives on the Windows drive (`/mnt/c`) and is run under WSL, where file-change events don't reach Linux. `vite.config.js` sets `server.watch.usePolling: true` so hot reload works; don't remove it. If edits don't show up, restart `npm run dev`.
+- `node_modules/` and `dist/` are git-ignored.
