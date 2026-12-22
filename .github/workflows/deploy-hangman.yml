@@ -6,6 +6,7 @@ on:
     paths:
       - 'hangman-vuejs/**'
       - 'hangman-react/**'
+      - 'site/**'
       - '.github/workflows/deploy-hangman.yml'
   workflow_dispatch:
 
@@ -34,11 +35,15 @@ jobs:
         working-directory: hangman-vuejs
       - run: npm ci && npm run build
         working-directory: hangman-react
-      # Vue is the site root; React is served from /react/.
-      - run: cp -r hangman-react/dist hangman-vuejs/dist/react
+      # Assemble the site: index page at the root, Vue at /vue/, React at /react/.
+      - run: |
+          mkdir -p _site
+          cp site/index.html _site/
+          cp -r hangman-vuejs/dist _site/vue
+          cp -r hangman-react/dist _site/react
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: hangman-vuejs/dist
+          path: _site
 
   deploy:
     needs: build
