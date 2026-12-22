@@ -63,7 +63,7 @@ There is no test framework or linter configured. Type-checking via `vue-tsc` (ru
 - `src/App.vue` — all game state and logic (Composition API, `<script setup>`): word selection, guessed-letter set, computed win/loss/wrong-count, win/loss tally, on-screen keyboard, and a global `keydown` listener (letters guess, Enter starts a new round after a game ends)
 - `src/components/HangmanFigure.vue` — SVG gallows; takes a typed `wrong: number` prop and reveals one body part per wrong guess
 - `src/words.ts` — `WORDS` word bank and `MAX_WRONG`
-- `src/sound.ts` — game sounds synthesised with the Web Audio API (no audio files): `playTink` (correct guess), `playBuzz` (wrong guess), `playSadTrombone` (round lost). Share one lazily created `AudioContext` via `audio()`
+- `src/sound.ts` — game sounds synthesised with the Web Audio API (no audio files): `playTink` (correct guess), `playBuzz` (wrong guess), `playSadTrombone` (round lost), `playHooray` (round won). Share one lazily created `AudioContext` via `audio()`
 - `src/env.d.ts` — Vite client type references
 - `src/style.css` — page-level styles and theme CSS variables on `:root`: `--bg` (default black `#000000`) and `--fg` (default white `#ffffff`), plus `--surface`, `--fg-strong` and `--gallows` derived from them with `color-mix()`, and a fixed `--danger` red. Text on filled `--fg` buttons uses `--bg` Components should use these variables, not hard-coded colours
 - `src/theme.ts` — `useTheme()`: reactive `{ bg, fg }` applied as `--bg`/`--fg` on `<html>` and saved to `localStorage` (`superhangman-theme-v2`) only when they differ from `DEFAULT_THEME`, which must match the CSS defaults. Bump the key suffix when changing the defaults, so colours saved under the old defaults are ignored

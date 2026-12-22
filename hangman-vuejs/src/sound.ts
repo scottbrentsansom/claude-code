@@ -127,3 +127,58 @@ export function playSadTrombone(delay = 0.3): void {
     t += length + 0.04
   })
 }
+
+// "Hooray!" for a won round: a bright rising fanfare (C major arpeggio ending
+// on a held, sparkling chord) over a short burst of filtered noise for applause.
+// `delay` lets the correct-guess tink finish first.
+export function playHooray(delay = 0.25): void {
+  const ctx = audio()
+  const start = ctx.currentTime + delay
+
+  const notes: Note[] = [
+    [523.25, 0.12], // C5
+    [659.25, 0.12], // E5
+    [783.99, 0.12], // G5
+    [1046.5, 0.12], // C6
+  ]
+
+  let t = start
+  for (const [freq, length] of notes) {
+    tone(ctx, freq, t, length + 0.05, 0.14)
+    t += length
+  }
+  // Held final chord: C6 + E6 + G6.
+  for (const freq of [1046.5, 1318.5, 1568.0]) tone(ctx, freq, t, 0.7, 0.1)
+
+  // Applause: band-passed noise that swells and fades.
+  const length = 1.1
+  const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate)
+  const data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  const noise = ctx.createBufferSource()
+  noise.buffer = buffer
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'bandpass'
+  filter.frequency.value = 3000
+  filter.Q.value = 0.8
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.0001, t - 0.1)
+  gain.gain.exponentialRampToValueAtTime(0.12, t + 0.1)
+  gain.gain.exponentialRampToValueAtTime(0.0001, t - 0.1 + length)
+  noise.connect(filter).connect(gain).connect(ctx.destination)
+  noise.start(t - 0.1)
+}
+
+// One fanfare note: a triangle wave with a quick attack and a decaying tail.
+function tone(ctx: AudioContext, freq: number, at: number, length: number, level: number): void {
+  const osc = ctx.createOscillator()
+  const gain = ctx.createGain()
+  osc.type = 'triangle'
+  osc.frequency.value = freq
+  gain.gain.setValueAtTime(0.0001, at)
+  gain.gain.exponentialRampToValueAtTime(level, at + 0.02)
+  gain.gain.exponentialRampToValueAtTime(0.0001, at + length)
+  osc.connect(gain).connect(ctx.destination)
+  osc.start(at)
+  osc.stop(at + length + 0.02)
+}
