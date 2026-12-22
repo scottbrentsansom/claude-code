@@ -4,12 +4,12 @@
   /* Theme colours. The pickers in ColorPickers.vue override --bg and --fg on
      this element; everything else is derived from them. Keep the defaults in
      sync with DEFAULT_THEME in src/theme.ts. */
-  --bg: #ffc0cb;
-  --fg: #1b7a2e;
+  --bg: #000000;
+  --fg: #ffffff;
   --fg-strong: color-mix(in srgb, var(--fg) 75%, black); /* hover on filled buttons */
-  --surface: color-mix(in srgb, var(--bg) 40%, white);   /* key fill, text on --fg */
+  --surface: color-mix(in srgb, var(--bg) 88%, var(--fg)); /* key fill, slightly toward text colour */
   --gallows: color-mix(in srgb, var(--fg) 35%, #6b4a52);
-  --danger: #c0102f;
+  --danger: #e11d48;
 }
 
 body {

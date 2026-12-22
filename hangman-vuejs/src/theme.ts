@@ -6,9 +6,11 @@ export interface Theme {
 }
 
 /** Keep in sync with the --bg / --fg defaults in src/style.css. */
-export const DEFAULT_THEME: Readonly<Theme> = { bg: '#ffc0cb', fg: '#1b7a2e' }
+export const DEFAULT_THEME: Readonly<Theme> = { bg: '#000000', fg: '#ffffff' }
 
-const STORAGE_KEY = 'superhangman-theme'
+// Bumped from 'superhangman-theme': the old key held the previous defaults,
+// because every visit used to save them. Only non-default colours are saved now.
+const STORAGE_KEY = 'superhangman-theme-v2'
 const HEX = /^#[0-9a-f]{6}$/i
 
 function load(): Theme {
@@ -40,7 +42,11 @@ export function useTheme(): { theme: Ref<Theme>; reset: () => void } {
       root.setProperty('--bg', bg)
       root.setProperty('--fg', fg)
       try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ bg, fg }))
+        if (bg === DEFAULT_THEME.bg && fg === DEFAULT_THEME.fg) {
+          localStorage.removeItem(STORAGE_KEY)
+        } else {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({ bg, fg }))
+        }
       } catch {
         // Storage full or blocked: colours still apply for this visit.
       }
