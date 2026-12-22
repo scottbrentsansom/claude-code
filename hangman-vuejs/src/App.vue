@@ -1,13 +1,13 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
-import { WORDS, MAX_WRONG } from './words.js'
-import { playTink, playBuzz, playSadTrombone } from './sound.js'
+import { WORDS, MAX_WRONG } from './words'
+import { playTink, playBuzz, playSadTrombone } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
 const word = ref('')
-const guessed = ref(new Set())
+const guessed = ref(new Set<string>())
 const wins = ref(0)
 const losses = ref(0)
 
@@ -18,16 +18,20 @@ const isWon = computed(() => [...word.value].every((l) => guessed.value.has(l)))
 const isLost = computed(() => wrongCount.value >= MAX_WRONG)
 const isOver = computed(() => isWon.value || isLost.value)
 
-function newGame() {
-  let next
-  do {
-    next = WORDS[Math.floor(Math.random() * WORDS.length)]
-  } while (next === word.value && WORDS.length > 1)
+type LetterState = '' | 'correct' | 'wrong'
+
+function randomWord(): string {
+  return WORDS[Math.floor(Math.random() * WORDS.length)] ?? WORDS[0] ?? ''
+}
+
+function newGame(): void {
+  let next = randomWord()
+  while (next === word.value && WORDS.length > 1) next = randomWord()
   word.value = next
   guessed.value = new Set()
 }
 
-function guess(letter) {
+function guess(letter: string): void {
   if (isOver.value || guessed.value.has(letter)) return
   if (word.value.includes(letter)) playTink()
   else playBuzz()
@@ -39,12 +43,12 @@ function guess(letter) {
   }
 }
 
-function letterState(letter) {
+function letterState(letter: string): LetterState {
   if (!guessed.value.has(letter)) return ''
   return word.value.includes(letter) ? 'correct' : 'wrong'
 }
 
-function onKey(e) {
+function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return
   const key = e.key.toLowerCase()
   if (key === 'enter' && isOver.value) newGame()

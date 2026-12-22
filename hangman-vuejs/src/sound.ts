@@ -1,10 +1,26 @@
-// Short metallic "tink", synthesised with the Web Audio API (no audio files).
-let ctx
+// Game sounds, synthesised with the Web Audio API (no audio files).
 
-export function playTink() {
-  // Browsers only allow audio after a user gesture, so create the context lazily.
-  ctx ??= new (window.AudioContext || window.webkitAudioContext)()
-  if (ctx.state === 'suspended') ctx.resume()
+type Note = [frequency: number, seconds: number]
+
+let ctx: AudioContext | undefined
+
+// Browsers only allow audio after a user gesture, so create the context lazily
+// on the first sound. Older Safari only has the prefixed constructor.
+function audio(): AudioContext {
+  if (!ctx) {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext
+    ctx = new Ctor()
+  }
+  if (ctx.state === 'suspended') void ctx.resume()
+  return ctx
+}
+
+// Short metallic "tink" for a correct guess.
+
+export function playTink(): void {
+  const ctx = audio()
 
   const now = ctx.currentTime
   const gain = ctx.createGain()
@@ -14,7 +30,8 @@ export function playTink() {
   gain.connect(ctx.destination)
 
   // A high fundamental plus an inharmonic overtone gives a bell-like ping.
-  for (const [freq, level] of [[1800, 1], [4950, 0.35]]) {
+  const partials: [frequency: number, level: number][] = [[1800, 1], [4950, 0.35]]
+  for (const [freq, level] of partials) {
     const osc = ctx.createOscillator()
     const oscGain = ctx.createGain()
     osc.type = 'sine'
@@ -28,9 +45,8 @@ export function playTink() {
 
 // Short low "bzzt" for a wrong guess: two slightly detuned square waves
 // through a low-pass filter, so it buzzes without being harsh.
-export function playBuzz() {
-  ctx ??= new (window.AudioContext || window.webkitAudioContext)()
-  if (ctx.state === 'suspended') ctx.resume()
+export function playBuzz(): void {
+  const ctx = audio()
 
   const now = ctx.currentTime
   const duration = 0.22
@@ -60,11 +76,10 @@ export function playBuzz() {
 // "Wah wah wah waaaaaaaah" for a lost round: four descending trombone-ish
 // notes (sawtooth through a sweeping low-pass filter for the "wah"), with
 // the last note held and wobbling. `delay` lets the final buzzer finish first.
-export function playSadTrombone(delay = 0.3) {
-  ctx ??= new (window.AudioContext || window.webkitAudioContext)()
-  if (ctx.state === 'suspended') ctx.resume()
+export function playSadTrombone(delay = 0.3): void {
+  const ctx = audio()
 
-  const notes = [
+  const notes: Note[] = [
     [233.08, 0.38], // B♭3  wah
     [220.0, 0.38],  // A3   wah
     [207.65, 0.38], // A♭3  wah

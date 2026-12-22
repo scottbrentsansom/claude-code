@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 The repo holds two independent versions of Hangman:
 
 - `hangman/` — Java Swing desktop version
-- `hangman-vuejs/` — Vue 3 + Vite browser version ("SuperHangman")
+- `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("SuperHangman"), deployed to GitHub Pages
 
 They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
 
@@ -49,17 +49,21 @@ Run these from `hangman-vuejs/`:
 ```bash
 npm install
 npm run dev      # dev server at http://localhost:5173
-npm run build    # production build into dist/
+npm run build    # type-check (vue-tsc) then production build into dist/
+npm run typecheck # type-check only
 npm run preview  # serve the production build
 ```
 
-There is no test framework or linter configured; `npm run build` is the only automated check.
+There is no test framework or linter configured. Type-checking via `vue-tsc` (run by `npm run build`) is the only automated check, and the build fails on type errors. `tsconfig.json` extends `@vue/tsconfig` with `strict` and `noUncheckedIndexedAccess` on, so array indexing yields `T | undefined`.
 
 ### Structure
 
+- All code is TypeScript: `.ts` files and `<script setup lang="ts">` in components
 - `src/App.vue` — all game state and logic (Composition API, `<script setup>`): word selection, guessed-letter set, computed win/loss/wrong-count, win/loss tally, on-screen keyboard, and a global `keydown` listener (letters guess, Enter starts a new round after a game ends)
-- `src/components/HangmanFigure.vue` — SVG gallows; takes a `wrong` prop and reveals one body part per wrong guess
-- `src/words.js` — `WORDS` word bank and `MAX_WRONG`
+- `src/components/HangmanFigure.vue` — SVG gallows; takes a typed `wrong: number` prop and reveals one body part per wrong guess
+- `src/words.ts` — `WORDS` word bank and `MAX_WRONG`
+- `src/sound.ts` — game sounds synthesised with the Web Audio API (no audio files): `playTink` (correct guess), `playBuzz` (wrong guess), `playSadTrombone` (round lost). Share one lazily created `AudioContext` via `audio()`
+- `src/env.d.ts` — Vite client type references
 - `src/style.css` — page-level styles (pink `#ffc0cb` background, green `#1b7a2e` text)
 - `index.html` — Vite entry; holds the browser tab `<title>`
 
@@ -67,5 +71,6 @@ The heading "SuperHangman" is in `App.vue`; the tab title is in `index.html`. Ke
 
 ### Gotchas
 
-- The repo lives on the Windows drive (`/mnt/c`) and is run under WSL, where file-change events don't reach Linux. `vite.config.js` sets `server.watch.usePolling: true` so hot reload works; don't remove it. If edits don't show up, restart `npm run dev`.
+- The repo lives on the Windows drive (`/mnt/c`) and is run under WSL, where file-change events don't reach Linux. `vite.config.ts` sets `server.watch.usePolling: true` so hot reload works; don't remove it. If edits don't show up, restart `npm run dev`. Also restart it after editing or renaming `vite.config.ts`: its automatic restart can come back without the Vue plugin, giving "Failed to parse source for import analysis" on `.vue` files.
+- `vite.config.ts` sets `base: './'` so the build works under the GitHub Pages sub-path. `.github/workflows/deploy-vue-hangman.yml` builds and deploys on pushes to `master` that touch `hangman-vuejs/`.
 - `node_modules/` and `dist/` are git-ignored.
