@@ -2,10 +2,11 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The repo holds two independent versions of Hangman:
+The repo holds three independent versions of Hangman:
 
 - `hangman/` — Java Swing desktop version
 - `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("SuperHangman"), deployed to GitHub Pages
+- `hangman-react/` — React 19 + Vite + TypeScript port of the Vue version, deployed under `/react/` on the same Pages site
 
 They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
 
@@ -74,5 +75,15 @@ The heading "SuperHangman" is in `App.vue`; the tab title is in `index.html`. Ke
 ### Gotchas
 
 - The repo lives on the Windows drive (`/mnt/c`) and is run under WSL, where file-change events don't reach Linux. `vite.config.ts` sets `server.watch.usePolling: true` so hot reload works; don't remove it. If edits don't show up, restart `npm run dev`. Also restart it after editing or renaming `vite.config.ts`: its automatic restart can come back without the Vue plugin, giving "Failed to parse source for import analysis" on `.vue` files.
-- `vite.config.ts` sets `base: './'` so the build works under the GitHub Pages sub-path. `.github/workflows/deploy-vue-hangman.yml` builds and deploys on pushes to `master` that touch `hangman-vuejs/`.
+- `vite.config.ts` sets `base: './'` so the build works under the GitHub Pages sub-path. `.github/workflows/deploy-hangman.yml` builds both browser versions and deploys on pushes to `master` that touch `hangman-vuejs/` or `hangman-react/`.
 - `node_modules/` and `dist/` are git-ignored.
+
+## React version (`hangman-react/`)
+
+A port of the Vue version with the same look, word bank, sounds and theme behaviour. Run from `hangman-react/`: `npm install`, `npm run dev`, `npm run build` (type-check with `tsc`, then build), `npm run typecheck`, `npm run preview`. No test framework or linter; `strict` and `noUncheckedIndexedAccess` are on.
+
+- `src/App.tsx` — game state and logic (hooks), on-screen keyboard, global `keydown` listener (kept via a ref so one stable listener sees current state)
+- `src/components/HangmanFigure.tsx`, `src/components/ColorPickers.tsx` — same roles as the Vue components
+- `src/words.ts`, `src/sound.ts`, `src/style.css` — copies of the Vue files; keep them in step. `src/game.css` holds the component styles (global, not scoped)
+- `src/theme.ts` — `useTheme()` hook with the same `superhangman-theme-v2` key and defaults as the Vue version
+- Same WSL gotcha: `vite.config.ts` sets `usePolling: true` and `base: './'`; don't remove them
