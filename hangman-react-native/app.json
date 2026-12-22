@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "SuperHangman",
+    "slug": "hangman-react-native",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "plugins": [
+      "expo-status-bar"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "516c30fe-9650-4376-b65d-57062477deec"
+      }
+    },
+    "android": {
+      "package": "com.scottbrentsansom.superhangman"
+    },
+    "ios": {
+      "bundleIdentifier": "com.scottbrentsansom.hangmanreactnative",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "owner": "scottbrentsansom"
+  }
+}
