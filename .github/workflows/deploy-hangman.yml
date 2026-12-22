@@ -1,11 +1,12 @@
-name: Deploy Vue Hangman to GitHub Pages
+name: Deploy Hangman to GitHub Pages
 
 on:
   push:
     branches: [master]
     paths:
       - 'hangman-vuejs/**'
-      - '.github/workflows/deploy-vue-hangman.yml'
+      - 'hangman-react/**'
+      - '.github/workflows/deploy-hangman.yml'
   workflow_dispatch:
 
 permissions:
@@ -20,18 +21,21 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: hangman-vuejs
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: hangman-vuejs/package-lock.json
-      - run: npm ci
-      - run: npm run build
+          cache-dependency-path: |
+            hangman-vuejs/package-lock.json
+            hangman-react/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: hangman-vuejs
+      - run: npm ci && npm run build
+        working-directory: hangman-react
+      # Vue is the site root; React is served from /react/.
+      - run: cp -r hangman-react/dist hangman-vuejs/dist/react
       - uses: actions/upload-pages-artifact@v3
         with:
           path: hangman-vuejs/dist
