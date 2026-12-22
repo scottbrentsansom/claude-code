@@ -37,6 +37,6 @@ input[type='color'] {
   padding: 0.3rem 0.8rem; font-size: 0.9rem; cursor: pointer;
   border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
 }
-.reset:hover:not(:disabled) { background: var(--fg); color: var(--surface); }
+.reset:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
 .reset:disabled { opacity: 0.5; cursor: default; }
 </style>

@@ -126,7 +126,7 @@ h1 { margin: 0; letter-spacing: 0.05em; }
 .result.lost { color: var(--danger); }
 .play-again {
   padding: 0.6rem 1.4rem; font-size: 1rem; border: 2px solid var(--fg); border-radius: 6px;
-  background: var(--fg); color: var(--surface); font-weight: 600; cursor: pointer;
+  background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;
 }
 .play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard { display: grid; grid-template-columns: repeat(9, 2.6rem); gap: 0.4rem; margin-top: 0.5rem; }
@@ -134,9 +134,9 @@ h1 { margin: 0; letter-spacing: 0.05em; }
   height: 2.6rem; border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
   font-size: 1.1rem; font-weight: 600; text-transform: uppercase; cursor: pointer;
 }
-.key:hover:not(:disabled) { background: var(--fg); color: var(--surface); }
+.key:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
 .key:disabled { cursor: default; }
 .key:disabled:not(.correct):not(.wrong) { opacity: 0.5; }
-.key.correct { background: var(--fg); color: var(--surface); }
+.key.correct { background: var(--fg); color: var(--bg); }
 .key.wrong { background: transparent; border-color: var(--danger); color: var(--danger); text-decoration: line-through; opacity: 0.6; }
 </style>
