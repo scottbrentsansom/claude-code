@@ -28,9 +28,9 @@ defineProps<{
 
 <style scoped>
 .figure { width: 200px; height: 240px; }
-.gallows line { stroke: #6b4a52; stroke-width: 5; stroke-linecap: round; }
+.gallows line { stroke: var(--gallows); stroke-width: 5; stroke-linecap: round; }
 .body circle, .body line {
-  stroke: #1b7a2e; stroke-width: 4; stroke-linecap: round; fill: none;
+  stroke: var(--fg); stroke-width: 4; stroke-linecap: round; fill: none;
   animation: draw 0.3s ease-out;
 }
 @keyframes draw { from { opacity: 0; } to { opacity: 1; } }
