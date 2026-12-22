@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
 import { WORDS, MAX_WRONG } from './words.js'
+import { playTink } from './sound.js'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -28,6 +29,7 @@ function newGame() {
 
 function guess(letter) {
   if (isOver.value || guessed.value.has(letter)) return
+  playTink()
   guessed.value = new Set(guessed.value).add(letter)
   if (isWon.value) wins.value++
   else if (isLost.value) losses.value++
