@@ -4,7 +4,7 @@ import vue from '@vitejs/plugin-vue'
 export default defineConfig({
   plugins: [vue()],
   // Relative asset paths so the build works under any sub-path,
-  // e.g. GitHub Pages at /claude-code/.
+  // e.g. GitHub Pages at /hangman/.
   base: './',
   server: {
     // Files on the Windows drive (/mnt/c) don't send change events to WSL,
