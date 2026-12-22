@@ -99,3 +99,4 @@ Expo app ported from the React version. Run from `hangman-react-native/`: `npm i
 - `src/components/HangmanFigure.tsx` — SVG gallows via `react-native-svg`
 - `src/feedback.ts` — haptics replace the web versions' Web Audio sounds
 - `src/words.ts` — copy of the web word bank; keep it in step
+- `.github/workflows/build-android-apk.yml` builds a release APK in CI (`expo prebuild` then Gradle, debug-signed) and uploads it as the `hangman-react-native-apk` artifact on the workflow run; no Expo account needed. `eas.json` is for cloud builds with `eas build`
