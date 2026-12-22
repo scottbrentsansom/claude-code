@@ -1,5 +1,8 @@
-<script setup>
-defineProps({ wrong: { type: Number, required: true } })
+<script setup lang="ts">
+defineProps<{
+  /** Number of wrong guesses so far; one body part is drawn per wrong guess. */
+  wrong: number
+}>()
 </script>
 
 <template>

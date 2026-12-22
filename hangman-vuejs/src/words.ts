@@ -1,4 +1,4 @@
-export const WORDS = [
+export const WORDS: readonly string[] = [
   'algorithm', 'variable', 'function', 'inheritance', 'polymorphism',
   'recursion', 'iteration', 'debugging', 'compiler', 'interface',
   'exception', 'database', 'network', 'encryption', 'abstraction',
