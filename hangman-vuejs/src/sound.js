@@ -25,3 +25,90 @@ export function playTink() {
     osc.stop(now + 0.3)
   }
 }
+
+// Short low "bzzt" for a wrong guess: two slightly detuned square waves
+// through a low-pass filter, so it buzzes without being harsh.
+export function playBuzz() {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)()
+  if (ctx.state === 'suspended') ctx.resume()
+
+  const now = ctx.currentTime
+  const duration = 0.22
+
+  const filter = ctx.createBiquadFilter()
+  filter.type = 'lowpass'
+  filter.frequency.value = 900
+
+  const gain = ctx.createGain()
+  gain.gain.setValueAtTime(0.0001, now)
+  gain.gain.exponentialRampToValueAtTime(0.12, now + 0.01)
+  gain.gain.setValueAtTime(0.12, now + duration - 0.05)
+  gain.gain.exponentialRampToValueAtTime(0.0001, now + duration)
+
+  filter.connect(gain).connect(ctx.destination)
+
+  for (const freq of [110, 116]) {
+    const osc = ctx.createOscillator()
+    osc.type = 'square'
+    osc.frequency.value = freq
+    osc.connect(filter)
+    osc.start(now)
+    osc.stop(now + duration + 0.02)
+  }
+}
+
+// "Wah wah wah waaaaaaaah" for a lost round: four descending trombone-ish
+// notes (sawtooth through a sweeping low-pass filter for the "wah"), with
+// the last note held and wobbling. `delay` lets the final buzzer finish first.
+export function playSadTrombone(delay = 0.3) {
+  ctx ??= new (window.AudioContext || window.webkitAudioContext)()
+  if (ctx.state === 'suspended') ctx.resume()
+
+  const notes = [
+    [233.08, 0.38], // B♭3  wah
+    [220.0, 0.38],  // A3   wah
+    [207.65, 0.38], // A♭3  wah
+    [196.0, 1.4],   // G3   waaaaaaaah
+  ]
+
+  let t = ctx.currentTime + delay
+  notes.forEach(([freq, length], i) => {
+    const isLast = i === notes.length - 1
+
+    const osc = ctx.createOscillator()
+    osc.type = 'sawtooth'
+    osc.frequency.setValueAtTime(freq, t)
+
+    if (isLast) {
+      // Slow wobble on the held note, fading in after it starts.
+      const lfo = ctx.createOscillator()
+      const lfoDepth = ctx.createGain()
+      lfo.frequency.value = 5
+      lfoDepth.gain.setValueAtTime(0, t)
+      lfoDepth.gain.linearRampToValueAtTime(5, t + 0.4)
+      lfo.connect(lfoDepth).connect(osc.frequency)
+      lfo.start(t)
+      lfo.stop(t + length)
+    }
+
+    // The "wah": filter opens then closes over each note.
+    const filter = ctx.createBiquadFilter()
+    filter.type = 'lowpass'
+    filter.Q.value = 6
+    filter.frequency.setValueAtTime(300, t)
+    filter.frequency.exponentialRampToValueAtTime(1400, t + 0.12)
+    filter.frequency.exponentialRampToValueAtTime(isLast ? 700 : 400, t + length)
+
+    const gain = ctx.createGain()
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(0.18, t + 0.04)
+    gain.gain.setValueAtTime(0.18, t + length * 0.7)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+
+    osc.connect(filter).connect(gain).connect(ctx.destination)
+    osc.start(t)
+    osc.stop(t + length + 0.02)
+
+    t += length + 0.04
+  })
+}
