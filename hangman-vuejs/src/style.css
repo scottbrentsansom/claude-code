@@ -1,10 +1,23 @@
 * { box-sizing: border-box; }
+
+:root {
+  /* Theme colours. The pickers in ColorPickers.vue override --bg and --fg on
+     this element; everything else is derived from them. Keep the defaults in
+     sync with DEFAULT_THEME in src/theme.ts. */
+  --bg: #ffc0cb;
+  --fg: #1b7a2e;
+  --fg-strong: color-mix(in srgb, var(--fg) 75%, black); /* hover on filled buttons */
+  --surface: color-mix(in srgb, var(--bg) 40%, white);   /* key fill, text on --fg */
+  --gallows: color-mix(in srgb, var(--fg) 35%, #6b4a52);
+  --danger: #c0102f;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
   display: grid;
   place-items: center;
-  background: #ffc0cb;
-  color: #1b7a2e;
+  background: var(--bg);
+  color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
 }

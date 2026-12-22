@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
+import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
 import { playTink, playBuzz, playSadTrombone } from './sound'
 
@@ -50,6 +51,8 @@ function letterState(letter: string): LetterState {
 
 function onKey(e: KeyboardEvent): void {
   if (e.ctrlKey || e.metaKey || e.altKey) return
+  // Let form controls (the colour pickers) keep their own keys.
+  if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return
   const key = e.key.toLowerCase()
   if (key === 'enter' && isOver.value) newGame()
   else if (/^[a-z]$/.test(key)) guess(key)
@@ -100,6 +103,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         {{ letter }}
       </button>
     </div>
+
+    <ColorPickers />
   </main>
 </template>
 
@@ -109,29 +114,29 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
   padding: 2rem; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
-.score, .lives { margin: 0; color: #1b7a2e; opacity: 0.8; }
+.score, .lives { margin: 0; color: var(--fg); opacity: 0.8; }
 .word { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin: 0.5rem 0; }
 .slot {
   width: 2rem; height: 2.5rem; border-bottom: 3px solid currentColor;
   font-size: 1.75rem; font-weight: 600; text-transform: uppercase; line-height: 2.5rem;
 }
-.slot.missed { color: #c0102f; }
+.slot.missed { color: var(--danger); }
 .result p { margin: 0 0 0.5rem; font-size: 1.25rem; }
-.result.won { color: #1b7a2e; }
-.result.lost { color: #c0102f; }
+.result.won { color: var(--fg); }
+.result.lost { color: var(--danger); }
 .play-again {
-  padding: 0.6rem 1.4rem; font-size: 1rem; border: 2px solid #1b7a2e; border-radius: 6px;
-  background: #1b7a2e; color: #ffe4ea; font-weight: 600; cursor: pointer;
+  padding: 0.6rem 1.4rem; font-size: 1rem; border: 2px solid var(--fg); border-radius: 6px;
+  background: var(--fg); color: var(--surface); font-weight: 600; cursor: pointer;
 }
-.play-again:hover { background: #145c22; border-color: #145c22; }
+.play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard { display: grid; grid-template-columns: repeat(9, 2.6rem); gap: 0.4rem; margin-top: 0.5rem; }
 .key {
-  height: 2.6rem; border: 2px solid #1b7a2e; border-radius: 6px; background: #ffe4ea; color: #1b7a2e;
+  height: 2.6rem; border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
   font-size: 1.1rem; font-weight: 600; text-transform: uppercase; cursor: pointer;
 }
-.key:hover:not(:disabled) { background: #1b7a2e; color: #ffe4ea; }
+.key:hover:not(:disabled) { background: var(--fg); color: var(--surface); }
 .key:disabled { cursor: default; }
 .key:disabled:not(.correct):not(.wrong) { opacity: 0.5; }
-.key.correct { background: #1b7a2e; color: #ffe4ea; }
-.key.wrong { background: transparent; border-color: #c0102f; color: #c0102f; text-decoration: line-through; opacity: 0.6; }
+.key.correct { background: var(--fg); color: var(--surface); }
+.key.wrong { background: transparent; border-color: var(--danger); color: var(--danger); text-decoration: line-through; opacity: 0.6; }
 </style>

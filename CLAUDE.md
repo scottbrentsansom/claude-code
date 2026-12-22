@@ -64,7 +64,9 @@ There is no test framework or linter configured. Type-checking via `vue-tsc` (ru
 - `src/words.ts` — `WORDS` word bank and `MAX_WRONG`
 - `src/sound.ts` — game sounds synthesised with the Web Audio API (no audio files): `playTink` (correct guess), `playBuzz` (wrong guess), `playSadTrombone` (round lost). Share one lazily created `AudioContext` via `audio()`
 - `src/env.d.ts` — Vite client type references
-- `src/style.css` — page-level styles (pink `#ffc0cb` background, green `#1b7a2e` text)
+- `src/style.css` — page-level styles and theme CSS variables on `:root`: `--bg` (default pink `#ffc0cb`) and `--fg` (default green `#1b7a2e`), plus `--surface`, `--fg-strong` and `--gallows` derived from them with `color-mix()`, and a fixed `--danger` red. Components should use these variables, not hard-coded colours
+- `src/theme.ts` — `useTheme()`: reactive `{ bg, fg }` applied as `--bg`/`--fg` on `<html>` and saved to `localStorage` (`superhangman-theme`). `DEFAULT_THEME` must match the CSS defaults
+- `src/components/ColorPickers.vue` — background/text `<input type="color">` pickers and a Reset button, shown below the keyboard. The global `keydown` handler in `App.vue` ignores keys aimed at inputs
 - `index.html` — Vite entry; holds the browser tab `<title>`
 
 The heading "SuperHangman" is in `App.vue`; the tab title is in `index.html`. Keep them in step.
