@@ -1,0 +1,47 @@
+name: Build Android APK
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - 'hangman-react-native/**'
+      - '.github/workflows/build-android-apk.yml'
+  pull_request:
+    paths:
+      - 'hangman-react-native/**'
+      - '.github/workflows/build-android-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: hangman-react-native
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: hangman-react-native/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: npm ci
+      - run: npm run typecheck
+      # Generate the native Android project (it is not checked in), then build a
+      # release APK locally. No Expo account needed. It is signed with the debug
+      # keystore, so it installs on a device but is not suitable for the Play Store.
+      - run: npx expo prebuild --platform android --no-install
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: hangman-react-native/android
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hangman-react-native-apk
+          path: hangman-react-native/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

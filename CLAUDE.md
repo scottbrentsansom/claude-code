@@ -2,11 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The repo holds three independent versions of Hangman:
+The repo holds four independent versions of Hangman:
 
 - `hangman/` — Java Swing desktop version
 - `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("SuperHangman"), deployed to GitHub Pages at `/vue/`
 - `hangman-react/` — React 19 + Vite + TypeScript port of the Vue version, deployed at `/react/` on the same Pages site
+- `hangman-react-native/` — Expo + React Native (TypeScript) port of the React version, mobile only, not deployed
 
 They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
 
@@ -87,3 +88,15 @@ A port of the Vue version with the same look, word bank, sounds and theme behavi
 - `src/words.ts`, `src/sound.ts`, `src/style.css` — copies of the Vue files; keep them in step. `src/game.css` holds the component styles (global, not scoped)
 - `src/theme.ts` — `useTheme()` hook with the same `superhangman-theme-v2` key and defaults as the Vue version
 - Same WSL gotcha: `vite.config.ts` sets `usePolling: true` and `base: './'`; don't remove them
+
+## React Native version (`hangman-react-native/`)
+
+Expo app ported from the React version. Run from `hangman-react-native/`: `npm install`, `npm start` (open in Expo Go), `npm run typecheck`. No test framework or linter; no web target (`react-native-web` isn't installed). Use `npx expo install` to add packages so versions match the Expo SDK.
+
+- `App.tsx` — game state and logic plus the on-screen keyboard; touch only, no physical-keyboard handling
+- `src/theme.tsx` — `ThemeProvider`/`useTheme()` with the same defaults and `superhangman-theme-v2` key, persisted via AsyncStorage. RN has no `color-mix()`, so `derive()` computes `surface`, `fgStrong` and `gallows` in JS; keep its ratios in step with `src/style.css` in the web versions
+- `src/components/ThemePicker.tsx` — preset colour pairs plus Reset (no native colour picker)
+- `src/components/HangmanFigure.tsx` — SVG gallows via `react-native-svg`
+- `src/feedback.ts` — haptics replace the web versions' Web Audio sounds
+- `src/words.ts` — copy of the web word bank; keep it in step
+- `.github/workflows/build-android-apk.yml` builds a release APK in CI (`expo prebuild` then Gradle, debug-signed) and uploads it as the `hangman-react-native-apk` artifact on the workflow run; no Expo account needed. `eas.json` is for cloud builds with `eas build`
