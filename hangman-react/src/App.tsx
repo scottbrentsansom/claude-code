@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import HangmanFigure from './components/HangmanFigure'
 import ColorPickers from './components/ColorPickers'
 import { WORDS, MAX_WRONG } from './words'
-import { playTink, playBuzz, playSadTrombone } from './sound'
+import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -38,7 +38,10 @@ export default function App() {
       else playBuzz()
       const next = new Set(guessed).add(letter)
       setGuessed(next)
-      if ([...word].every((l) => next.has(l))) setWins((w) => w + 1)
+      if ([...word].every((l) => next.has(l))) {
+        setWins((w) => w + 1)
+        playHooray()
+      }
       else if (!correct && [...next].filter((l) => !word.includes(l)).length >= MAX_WRONG) {
         setLosses((n) => n + 1)
         playSadTrombone()

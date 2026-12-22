@@ -3,7 +3,7 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
 import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
-import { playTink, playBuzz, playSadTrombone } from './sound'
+import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -37,7 +37,10 @@ function guess(letter: string): void {
   if (word.value.includes(letter)) playTink()
   else playBuzz()
   guessed.value = new Set(guessed.value).add(letter)
-  if (isWon.value) wins.value++
+  if (isWon.value) {
+    wins.value++
+    playHooray()
+  }
   else if (isLost.value) {
     losses.value++
     playSadTrombone()
