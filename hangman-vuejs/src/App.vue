@@ -114,7 +114,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 <style scoped>
 .game {
   display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
-  padding: 2rem; max-width: 640px; text-align: center;
+  padding: 2rem; width: 100%; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
 .score, .lives { margin: 0; color: var(--fg); opacity: 0.8; }
@@ -132,7 +132,10 @@ h1 { margin: 0; letter-spacing: 0.05em; }
   background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;
 }
 .play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
-.keyboard { display: grid; grid-template-columns: repeat(9, 2.6rem); gap: 0.4rem; margin-top: 0.5rem; }
+.keyboard {
+  display: grid; grid-template-columns: repeat(9, minmax(0, 2.6rem)); gap: 0.4rem; margin-top: 0.5rem;
+  width: 100%; max-width: 26.6rem; /* shrink the keys on narrow screens instead of overflowing */
+}
 .key {
   height: 2.6rem; border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
   font-size: 1.1rem; font-weight: 600; text-transform: uppercase; cursor: pointer;
