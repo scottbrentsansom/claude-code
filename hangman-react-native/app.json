@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SuperHangman",
+    "name": "SuperNativeHangman",
     "slug": "hangman-react-native",
     "version": "1.0.0",
     "orientation": "portrait",

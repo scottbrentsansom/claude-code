@@ -57,7 +57,7 @@ function Game() {
       contentContainerStyle={styles.game}
     >
       <StatusBar style={luminance(theme.bg) > 0.5 ? 'dark' : 'light'} />
-      <Text style={[styles.title, { color: colors.fg }]}>SuperHangman</Text>
+      <Text style={[styles.title, { color: colors.fg }]}>SuperNativeHangman</Text>
       <Text style={dim}>Wins: {wins} · Losses: {losses}</Text>
 
       <HangmanFigure wrong={wrongCount} />
