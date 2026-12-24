@@ -1,6 +1,7 @@
 import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import type { Palette } from './theme'
+import { drawFace, moodForWrong, FACE_WIDTH, FACE_HEIGHT, type Mood } from './face'
 
 export type Outcome = 'playing' | 'won' | 'lost'
 
@@ -53,7 +54,14 @@ export class GallowsScene {
   private readonly gallowsMaterial = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05 })
   private readonly bodyMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 })
 
-  private palette: Palette = { fg: '#ffffff', gallows: '#7a5f66', danger: '#e11d48' }
+  /** The head has its own material because its colour comes from the face texture. */
+  private readonly faceCanvas = Object.assign(document.createElement('canvas'), { width: FACE_WIDTH, height: FACE_HEIGHT })
+  private readonly faceTexture = new THREE.CanvasTexture(this.faceCanvas)
+  private readonly headMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 })
+  private faceKey = ''
+
+  private palette: Palette = { bg: '#000000', fg: '#ffffff', gallows: '#7a5f66', danger: '#e11d48' }
+  private wrong = 0
   private outcome: Outcome = 'playing'
   private swing = 0
   private spinSeconds = Infinity
@@ -114,7 +122,10 @@ export class GallowsScene {
     const m = this.bodyMaterial
     const v = (x: number, y: number) => new THREE.Vector3(x, y, 0)
 
-    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 32, 24), m)
+    this.faceTexture.colorSpace = THREE.SRGBColorSpace
+    this.faceTexture.anisotropy = 4
+    this.headMaterial.map = this.faceTexture
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), this.headMaterial)
     head.position.set(0, -0.45, 0)
 
     const objects = [
@@ -134,6 +145,7 @@ export class GallowsScene {
 
   /** Reveal the first `wrong` body parts and hide the rest. */
   setWrong(wrong: number): void {
+    this.wrong = wrong
     this.parts.forEach((part, i) => {
       if (i < wrong) {
         part.shown = true
@@ -143,6 +155,7 @@ export class GallowsScene {
         part.object.visible = false
       }
     })
+    this.applyBodyColor() // the face gets more worried with each wrong guess
   }
 
   /** A lost round makes the figure swing; a won round spins the gallows once. */
@@ -160,7 +173,22 @@ export class GallowsScene {
   }
 
   private applyBodyColor(): void {
-    this.bodyMaterial.color.set(this.outcome === 'lost' ? this.palette.danger : this.palette.fg)
+    const skin = this.outcome === 'lost' ? this.palette.danger : this.palette.fg
+    this.bodyMaterial.color.set(skin)
+    this.updateFace(skin)
+  }
+
+  /** Redraw the face texture, but only when its mood or colours actually changed. */
+  private updateFace(skin: string): void {
+    const mood: Mood =
+      this.outcome === 'won' ? 'happy' : this.outcome === 'lost' ? 'dead' : moodForWrong(this.wrong)
+    const key = `${mood}|${skin}|${this.palette.bg}`
+    if (key === this.faceKey) return
+    this.faceKey = key
+    const ctx = this.faceCanvas.getContext('2d')
+    if (!ctx) return
+    drawFace(ctx, mood, skin, this.palette.bg)
+    this.faceTexture.needsUpdate = true
   }
 
   private resize(): void {
