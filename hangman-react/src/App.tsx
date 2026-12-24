@@ -2,37 +2,36 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import HangmanFigure from './components/HangmanFigure'
 import ColorPickers from './components/ColorPickers'
 import { WORDS, MAX_WRONG } from './words'
+import { WordSupply } from './urbanWord'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-function randomWord(): string {
-  return WORDS[Math.floor(Math.random() * WORDS.length)] ?? WORDS[0] ?? ''
-}
+const supply = new WordSupply(WORDS)
 
 export default function App() {
-  const [word, setWord] = useState(randomWord)
+  // Empty until the first word arrives (from Urban Dictionary, or the local bank as a fallback).
+  const [word, setWord] = useState('')
+  const wordRef = useRef(word)
+  wordRef.current = word
+  const loading = word === ''
   const [guessed, setGuessed] = useState<ReadonlySet<string>>(new Set())
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
   const wrongCount = [...guessed].filter((l) => !word.includes(l)).length
-  const isWon = [...word].every((l) => guessed.has(l))
+  const isWon = !loading && [...word].every((l) => guessed.has(l))
   const isLost = wrongCount >= MAX_WRONG
   const isOver = isWon || isLost
 
   const newGame = useCallback(() => {
-    setWord((prev) => {
-      let next = randomWord()
-      while (next === prev && WORDS.length > 1) next = randomWord()
-      return next
-    })
+    setWord(supply.take(wordRef.current))
     setGuessed(new Set())
   }, [])
 
   const guess = useCallback(
     (letter: string) => {
-      if (isOver || guessed.has(letter)) return
+      if (loading || isOver || guessed.has(letter)) return
       const correct = word.includes(letter)
       if (correct) playTink()
       else playBuzz()
@@ -47,12 +46,23 @@ export default function App() {
         playSadTrombone()
       }
     },
-    [isOver, guessed, word],
+    [loading, isOver, guessed, word],
   )
 
   // Keep the latest handlers reachable from one stable window listener.
   const handlers = useRef({ guess, newGame, isOver })
   handlers.current = { guess, newGame, isOver }
+
+  // Give Urban Dictionary a moment to answer; otherwise the first word is local.
+  useEffect(() => {
+    let cancelled = false
+    void supply.ready().then(() => {
+      if (!cancelled) newGame()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [newGame])
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -76,6 +86,7 @@ export default function App() {
       <HangmanFigure wrong={wrongCount} />
 
 
+      {loading && <p className="loading">Finding a word…</p>}
       <div className="word">
         {[...word].map((letter, i) => (
           <span key={i} className={'slot' + (isLost && !guessed.has(letter) ? ' missed' : '')}>
@@ -106,7 +117,7 @@ export default function App() {
             <button
               key={letter}
               className={'key' + state}
-              disabled={guessed.has(letter) || isOver}
+              disabled={guessed.has(letter) || isOver || loading}
               onClick={() => guess(letter)}
             >
               {letter}
