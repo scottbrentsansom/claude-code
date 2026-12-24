@@ -1,6 +1,7 @@
 import './style.css'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
+import { definitionFor } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 import { GallowsScene } from './scene'
 import { applyTheme, isDefaultTheme, loadTheme, palette, DEFAULT_THEME, type Theme } from './theme'
@@ -17,8 +18,13 @@ const els = {
   score: $('score'),
   stage: $('stage'),
   word: $('word'),
-  result: $('result'),
-  resultText: $('result-text'),
+  overlay: $('overlay'),
+  outcome: $('outcome'),
+  defWord: $('def-word'),
+  definition: $('definition'),
+  source: $('source'),
+  sourceLink: $('source-link'),
+  permalink: $<HTMLAnchorElement>('permalink'),
   playAgain: $<HTMLButtonElement>('play-again'),
   keyboard: $('keyboard'),
   pickBg: $<HTMLInputElement>('pick-bg'),
@@ -64,6 +70,7 @@ const isOver = () => isWon() || isLost()
 function newGame(): void {
   word = supply.take(word)
   guessed = new Set()
+  void definitionFor(word) // warm the cache so the overlay can show it at once
   render()
 }
 
@@ -95,6 +102,43 @@ for (const letter of ALPHABET) {
   keys.set(letter, button)
 }
 
+/** The word whose definition the overlay is currently showing (so a slow lookup can't land on a new round). */
+let overlayWord = ''
+
+/**
+ * End-of-round overlay: the outcome, the word and its top Urban Dictionary definition.
+ * A win says so; a loss shows just the word.
+ */
+function showOverlay(won: boolean, lost: boolean): void {
+  if (!(won || lost)) {
+    els.overlay.hidden = true
+    overlayWord = ''
+    return
+  }
+  if (overlayWord === word) return // already showing this round's overlay
+  overlayWord = word
+  const current = word
+  els.overlay.hidden = false
+  els.outcome.textContent = won ? 'You won! 🎉' : ''
+  els.outcome.hidden = !won
+  els.defWord.textContent = word
+  els.definition.textContent = 'Looking up the definition…'
+  els.definition.className = 'definition muted'
+  els.source.hidden = true
+  void definitionFor(current).then((result) => {
+    if (overlayWord !== current) return
+    if (result === null) {
+      els.definition.textContent = 'No definition found.'
+      return
+    }
+    els.definition.textContent = result.text
+    els.definition.className = 'definition'
+    els.source.hidden = false
+    els.sourceLink.hidden = result.permalink === ''
+    if (result.permalink) els.permalink.href = result.permalink
+  })
+}
+
 function render(): void {
   const wrong = wrongCount()
   const won = isWon()
@@ -119,11 +163,7 @@ function render(): void {
     button.classList.toggle('wrong', used && !word.includes(letter))
   }
 
-  // A win gets a message; a loss shows only the Play again button (the word is
-  // revealed in red in the slots above).
-  els.result.hidden = !(won || lost)
-  els.resultText.hidden = !won
-  els.resultText.textContent = won ? 'You won! 🎉' : ''
+  showOverlay(won, lost)
 
   scene.setWrong(wrong)
   scene.setOutcome(won ? 'won' : lost ? 'lost' : 'playing')

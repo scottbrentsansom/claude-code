@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import HangmanFigure from './src/components/HangmanFigure'
 import ThemePicker from './src/components/ThemePicker'
 import { ThemeProvider, useTheme } from './src/theme'
 import { WORDS, MAX_WRONG } from './src/words'
 import { WordSupply } from './src/urbanWord'
+import { definitionFor, type Definition } from './src/definition'
 import { tink, buzz, hooray, sadTrombone } from './src/feedback'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -29,9 +30,25 @@ function Game() {
   const isOver = isWon || isLost
 
   const newGame = useCallback(() => {
-    setWord(supply.take(wordRef.current))
+    const next = supply.take(wordRef.current)
+    setWord(next)
     setGuessed(new Set())
+    void definitionFor(next) // warm the cache so the overlay can show it at once
   }, [])
+
+  // The top definition of the word, shown when the round ends: 'loading', null (none found) or the entry.
+  const [definition, setDefinition] = useState<Definition | null | 'loading'>('loading')
+  useEffect(() => {
+    if (!isOver) return
+    let cancelled = false
+    setDefinition('loading')
+    void definitionFor(word).then((result) => {
+      if (!cancelled) setDefinition(result)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOver, word])
 
   // Give Urban Dictionary a moment to answer; otherwise the first word is local.
   useEffect(() => {
@@ -92,20 +109,6 @@ function Game() {
         })}
       </View>
 
-      {isOver && (
-        <View style={styles.result}>
-          <Text style={[styles.resultText, { color: isWon ? colors.fg : colors.danger }]}>
-            {isWon ? 'You won! 🎉' : `You lost. The word was ${word}.`}
-          </Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={newGame}
-            style={[styles.playAgain, { backgroundColor: colors.fg, borderColor: colors.fg }]}
-          >
-            <Text style={{ color: colors.bg, fontWeight: '600', fontSize: 16 }}>Play again</Text>
-          </Pressable>
-        </View>
-      )}
 
       <View style={styles.keyboard}>
         {ALPHABET.map((letter) => {
@@ -145,6 +148,44 @@ function Game() {
       </View>
 
       <ThemePicker />
+
+      {/* End-of-round overlay: the outcome, the word and its top Urban Dictionary definition. */}
+      <Modal visible={isOver} transparent animationType="fade" onRequestClose={newGame}>
+        <View style={[styles.backdrop, { backgroundColor: colors.bg + 'bf' }]}>
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.fg }]}>
+            <Text style={[styles.outcome, { color: isWon ? colors.fg : colors.danger }]}>
+              {isWon ? 'You won! 🎉' : 'You lost.'}
+            </Text>
+            <Text style={[styles.defWord, { color: colors.fg }]}>{word.toUpperCase()}</Text>
+            <ScrollView style={styles.defScroll}>
+              {definition === 'loading' ? (
+                <Text style={[styles.muted, { color: colors.fg }]}>Looking up the definition…</Text>
+              ) : definition === null ? (
+                <Text style={[styles.muted, { color: colors.fg }]}>No definition found.</Text>
+              ) : (
+                <Text style={[styles.definition, { color: colors.fg }]}>{definition.text}</Text>
+              )}
+            </ScrollView>
+            {definition !== null && definition !== 'loading' && (
+              <Text style={[styles.source, { color: colors.fg }]}>
+                Urban Dictionary
+                {definition.permalink !== '' && (
+                  <Text style={styles.link} onPress={() => void Linking.openURL(definition.permalink)}>
+                    {' · full entry'}
+                  </Text>
+                )}
+              </Text>
+            )}
+            <Pressable
+              accessibilityRole="button"
+              onPress={newGame}
+              style={[styles.playAgain, { backgroundColor: colors.fg, borderColor: colors.fg }]}
+            >
+              <Text style={{ color: colors.bg, fontWeight: '600', fontSize: 16 }}>Play again</Text>
+            </Pressable>
+          </View>
+        </View>
+      </Modal>
     </ScrollView>
   )
 }
@@ -173,8 +214,15 @@ const styles = StyleSheet.create({
   word: { flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'center', width: '100%', gap: 6, marginVertical: 8 },
   slot: { flexGrow: 0, flexShrink: 1, flexBasis: 32, minWidth: 0, height: 42, borderBottomWidth: 3, justifyContent: 'flex-end' },
   slotText: { fontSize: 28, fontWeight: '600', textAlign: 'center' },
-  result: { alignItems: 'center', gap: 8 },
-  resultText: { fontSize: 20, textAlign: 'center' },
+  backdrop: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 16 },
+  card: { width: '100%', maxWidth: 448, maxHeight: '85%', padding: 20, borderWidth: 2, borderRadius: 10, alignItems: 'center', gap: 8 },
+  outcome: { fontSize: 18 },
+  defWord: { fontSize: 28, fontWeight: '700', letterSpacing: 1.4 },
+  defScroll: { flexGrow: 0, alignSelf: 'stretch' },
+  definition: { fontSize: 16, lineHeight: 23 },
+  muted: { fontSize: 16, opacity: 0.7, textAlign: 'center' },
+  source: { fontSize: 12, opacity: 0.7 },
+  link: { textDecorationLine: 'underline' },
   playAgain: { paddingHorizontal: 22, paddingVertical: 10, borderWidth: 2, borderRadius: 6 },
   keyboard: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, maxWidth: 9 * (KEY + 6) },
   key: { width: KEY, height: KEY, borderWidth: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
