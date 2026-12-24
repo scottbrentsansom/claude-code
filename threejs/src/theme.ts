@@ -55,11 +55,12 @@ function mix(a: string, b: string, amount: number): string {
 
 /** Colours for the 3D scene, derived from the theme. */
 export interface Palette {
+  bg: string
   fg: string
   gallows: string
   danger: string
 }
 
-export function palette({ fg }: Theme): Palette {
-  return { fg, gallows: mix(fg, '#6b4a52', 0.35), danger: '#e11d48' }
+export function palette({ bg, fg }: Theme): Palette {
+  return { bg, fg, gallows: mix(fg, '#6b4a52', 0.35), danger: '#e11d48' }
 }
