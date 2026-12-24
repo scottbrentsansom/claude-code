@@ -70,7 +70,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
 <template>
   <main class="game">
-    <h1>SuperHangman</h1>
+    <h1>VueHangman</h1>
     <p class="score">Wins: {{ wins }} · Losses: {{ losses }}</p>
 
     <HangmanFigure :wrong="wrongCount" />
