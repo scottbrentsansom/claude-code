@@ -75,7 +75,6 @@ export default function App() {
 
       <HangmanFigure wrong={wrongCount} />
 
-      <p className="lives">Wrong guesses: {wrongCount} / {MAX_WRONG}</p>
 
       <div className="word">
         {[...word].map((letter, i) => (

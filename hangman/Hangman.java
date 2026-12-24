@@ -182,7 +182,7 @@ public class Hangman extends JFrame {
     private void refresh() {
         wordLabel.setText(formatDisplay());
         statusLabel.setForeground(new Color(180, 180, 200));
-        statusLabel.setText("Wrong guesses: " + wrongGuesses + " / " + MAX_WRONG);
+        statusLabel.setText(" ");
         if (guessed.isEmpty()) {
             guessedLabel.setText(" ");
         } else {

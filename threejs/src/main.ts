@@ -15,7 +15,6 @@ function $<T extends HTMLElement>(id: string): T {
 const els = {
   score: $('score'),
   stage: $('stage'),
-  lives: $('lives'),
   word: $('word'),
   result: $('result'),
   resultText: $('result-text'),
@@ -103,7 +102,6 @@ function render(): void {
   const lost = isLost()
 
   els.score.textContent = `Wins: ${wins} · Losses: ${losses}`
-  els.lives.textContent = `Wrong guesses: ${wrong} / ${MAX_WRONG}`
 
   els.word.replaceChildren(
     ...[...word].map((letter) => {
