@@ -1,10 +1,9 @@
 // Random words from Urban Dictionary (https://api.urbandictionary.com/v0/random),
 // with the local word bank as a fallback.
 //
-// Urban Dictionary is user-written and unmoderated, so entries are filtered hard:
-// only single plain-letter words of a playable length, minus a small blocklist.
-// The blocklist is best-effort, not a guarantee, and it matches substrings, so it
-// will also skip a few innocent words.
+// Urban Dictionary is user-written and unmoderated, and nothing is filtered for
+// content. Entries are only filtered so they are playable: a single word of plain
+// letters and a sensible length.
 
 const ENDPOINT = 'https://api.urbandictionary.com/v0/random'
 const MIN_LENGTH = 4
@@ -14,20 +13,11 @@ const REQUEST_TIMEOUT_MS = 4000
 const GIVE_UP_AFTER_FAILURES = 3
 const RETRY_AFTER_MS = 60_000
 
-const BLOCKED = [
-  'fuck', 'shit', 'cunt', 'dick', 'cock', 'pussy', 'bitch', 'whore', 'slut', 'twat',
-  'wank', 'bastard', 'piss', 'porn', 'anal', 'anus', 'penis', 'vagina', 'boob', 'tits',
-  'cum', 'jizz', 'semen', 'sperm', 'rape', 'rapist', 'molest', 'pedo', 'nazi', 'hitler',
-  'nigg', 'fag', 'dyke', 'tranny', 'retard', 'spic', 'chink', 'kike', 'coon', 'homo',
-  'sex', 'nude', 'naked', 'horny', 'dildo', 'orgasm', 'suicide', 'kill',
-]
-
 /** The word as a playable lowercase a-z string, or null if it should not be used. */
 export function toPlayableWord(raw: string): string | null {
   const word = raw.trim().toLowerCase()
   if (word.length < MIN_LENGTH || word.length > MAX_LENGTH) return null
   if (!/^[a-z]+$/.test(word)) return null
-  if (BLOCKED.some((bad) => word.includes(bad))) return null
   return word
 }
 

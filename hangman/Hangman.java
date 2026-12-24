@@ -23,9 +23,9 @@ public class Hangman extends JFrame {
     private static final int MAX_WRONG = 6;
 
     // Random words come from Urban Dictionary, with WORDS as the fallback.
-    // Urban Dictionary is user-written and unmoderated, so only single plain-letter
-    // words of a playable length are used, minus a best-effort blocklist (it matches
-    // substrings, so it also skips a few innocent words).
+    // Urban Dictionary is user-written and unmoderated, and nothing is filtered for
+    // content; entries are only filtered so they are playable (a single word of
+    // plain letters and a sensible length).
     private static final String ENDPOINT = "https://api.urbandictionary.com/v0/random";
     private static final int MIN_LENGTH = 4;
     private static final int MAX_LENGTH = 12;
@@ -33,13 +33,6 @@ public class Hangman extends JFrame {
     private static final int GIVE_UP_AFTER_FAILURES = 3;
     private static final long RETRY_AFTER_MS = 60_000;
     private static final long FIRST_WORD_WAIT_MS = 3000;
-    private static final String[] BLOCKED = {
-        "fuck", "shit", "cunt", "dick", "cock", "pussy", "bitch", "whore", "slut", "twat",
-        "wank", "bastard", "piss", "porn", "anal", "anus", "penis", "vagina", "boob", "tits",
-        "cum", "jizz", "semen", "sperm", "rape", "rapist", "molest", "pedo", "nazi", "hitler",
-        "nigg", "fag", "dyke", "tranny", "retard", "spic", "chink", "kike", "coon", "homo",
-        "sex", "nude", "naked", "horny", "dildo", "orgasm", "suicide", "kill"
-    };
     private static final Pattern WORD_FIELD = Pattern.compile("\"word\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     // Game state
@@ -105,7 +98,6 @@ public class Hangman extends JFrame {
         String w = raw.trim().toLowerCase(Locale.ROOT);
         if (w.length() < MIN_LENGTH || w.length() > MAX_LENGTH) return null;
         if (!w.matches("[a-z]+")) return null;
-        for (String bad : BLOCKED) if (w.contains(bad)) return null;
         return w;
     }
 

@@ -12,7 +12,7 @@ The repo holds five independent versions of Hangman:
 
 They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change them all if they should stay in sync.
 
-Every version picks its words from Urban Dictionary (`https://api.urbandictionary.com/v0/random`) and falls back to the local word bank when that is slow, offline or returns nothing playable. Urban Dictionary is unmoderated, so only single plain-letter words of 4–12 letters that miss a best-effort substring blocklist are used; the blocklist is not a guarantee. The word-fetching code is duplicated: `src/urbanWord.ts` is an identical copy in `hangman-vuejs`, `hangman-react`, `hangman-react-native` and `threejs` (`WordSupply` keeps a small background-filled buffer so starting a round never waits on the network), and `hangman/Hangman.java` has its own port; keep the blocklist and limits in step in all of them.
+Every version picks its words from Urban Dictionary (`https://api.urbandictionary.com/v0/random`) and falls back to the local word bank when that is slow, offline or returns nothing playable. Urban Dictionary is unmoderated and nothing is filtered for content (deliberately); entries are only kept if they are a single plain-letter word of 4–12 letters, so offensive words can come up. The word-fetching code is duplicated: `src/urbanWord.ts` is an identical copy in `hangman-vuejs`, `hangman-react`, `hangman-react-native` and `threejs` (`WordSupply` keeps a small background-filled buffer so starting a round never waits on the network), and `hangman/Hangman.java` has its own port; keep the length limits in step in all of them.
 
 ## Java version (`hangman/`)
 
