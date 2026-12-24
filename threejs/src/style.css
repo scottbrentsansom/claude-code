@@ -16,7 +16,7 @@ body {
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* let the game shrink to the viewport on narrow screens */
-  place-items: center;
+  place-items: start center; /* pin to the top instead of centring vertically */
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
@@ -24,7 +24,7 @@ body {
 
 .game {
   display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-  padding: 1rem 2rem; width: 100%; max-width: 640px; text-align: center;
+  padding: 0.5rem 2rem 1rem; width: 100%; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
 .score { margin: 0; opacity: 0.8; }
