@@ -2,13 +2,19 @@
   display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
   padding: 0.75rem 2rem 2rem; width: 100%; max-width: 640px; text-align: center;
 }
-h1 { margin: 0; letter-spacing: 0.05em; }
+h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on very narrow screens so the page never scrolls sideways */ }
 .score { margin: 0; color: var(--fg); opacity: 0.8; }
 .loading { margin: 0.5rem 0; min-height: 2.5rem; line-height: 2.5rem; opacity: 0.8; }
-.word { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin: 0.5rem 0; }
+/* Up to 12 letters always fit on one line: the slots, and the letters in them,
+   shrink to the width available instead of wrapping. (11 gaps of 0.4rem = 4.4rem.) */
+.word {
+  container-type: inline-size;
+  display: flex; gap: 0.4rem; flex-wrap: nowrap; justify-content: center;
+  width: 100%; margin: 0.5rem 0;
+}
 .slot {
-  width: 2rem; height: 2.5rem; border-bottom: 3px solid currentColor;
-  font-size: 1.75rem; font-weight: 600; text-transform: uppercase; line-height: 2.5rem;
+  flex: 0 1 2rem; min-width: 0; height: 2.5rem; border-bottom: 3px solid currentColor;
+  font-size: min(1.75rem, calc((100cqw - 4.4rem) / 13.5)); font-weight: 600; text-transform: uppercase; line-height: 2.5rem;
 }
 .slot.missed { color: var(--danger); }
 .result p { margin: 0 0 0.5rem; font-size: 1.25rem; }

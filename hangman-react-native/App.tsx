@@ -79,7 +79,12 @@ function Game() {
           const missed = isLost && !guessed.has(letter)
           return (
             <View key={i} style={[styles.slot, { borderBottomColor: colors.fg }]}>
-              <Text style={[styles.slotText, { color: missed ? colors.danger : colors.fg }]}>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.4}
+                style={[styles.slotText, { color: missed ? colors.danger : colors.fg }]}
+              >
                 {guessed.has(letter) || isLost ? letter.toUpperCase() : ' '}
               </Text>
             </View>
@@ -163,9 +168,11 @@ const styles = StyleSheet.create({
   game: { alignItems: 'center', gap: 12, paddingTop: 64, paddingBottom: 40, paddingHorizontal: 16 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: 1.6 },
   loading: { marginVertical: 8, height: 42, lineHeight: 42 },
-  word: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
-  slot: { width: 32, height: 42, borderBottomWidth: 3, alignItems: 'center', justifyContent: 'flex-end' },
-  slotText: { fontSize: 28, fontWeight: '600' },
+  // Up to 12 letters always fit on one line: the slots shrink to the width available
+  // and the letters scale down with them (adjustsFontSizeToFit), instead of wrapping.
+  word: { flexDirection: 'row', flexWrap: 'nowrap', justifyContent: 'center', width: '100%', gap: 6, marginVertical: 8 },
+  slot: { flexGrow: 0, flexShrink: 1, flexBasis: 32, minWidth: 0, height: 42, borderBottomWidth: 3, justifyContent: 'flex-end' },
+  slotText: { fontSize: 28, fontWeight: '600', textAlign: 'center' },
   result: { alignItems: 'center', gap: 8 },
   resultText: { fontSize: 20, textAlign: 'center' },
   playAgain: { paddingHorizontal: 22, paddingVertical: 10, borderWidth: 2, borderRadius: 6 },
