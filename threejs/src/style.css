@@ -51,7 +51,6 @@ h1 { margin: 0; letter-spacing: 0.05em; }
 }
 .result[hidden] { display: none; }
 .result p { margin: 0 0 0.5rem; font-size: 1.25rem; }
-.result.lost { color: var(--danger); }
 .play-again {
   padding: 0.6rem 1.4rem; font-size: 1rem; border: 2px solid var(--fg); border-radius: 6px;
   background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;
