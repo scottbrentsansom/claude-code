@@ -2,11 +2,12 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The repo holds four independent versions of Hangman:
+The repo holds five independent versions of Hangman:
 
 - `hangman/` — Java Swing desktop version
 - `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("VueHangman"), deployed to GitHub Pages at `/vue/`
 - `hangman-react/` — React 19 + Vite + TypeScript port of the Vue version, deployed at `/react/` on the same Pages site
+- `threejs/` — Vite + TypeScript + three.js version ("ThreeHangman") with a 3D gallows you can drag to rotate, deployed at `/threejs/` on the same Pages site
 - `hangman-react-native/` — Expo + React Native (TypeScript) port of the React version, mobile only, not deployed
 
 They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
@@ -76,7 +77,7 @@ The heading "VueHangman" is in `App.vue`; the tab title is in `index.html`. Keep
 ### Gotchas
 
 - The repo lives on the Windows drive (`/mnt/c`) and is run under WSL, where file-change events don't reach Linux. `vite.config.ts` sets `server.watch.usePolling: true` so hot reload works; don't remove it. If edits don't show up, restart `npm run dev`. Also restart it after editing or renaming `vite.config.ts`: its automatic restart can come back without the Vue plugin, giving "Failed to parse source for import analysis" on `.vue` files.
-- `vite.config.ts` sets `base: './'` so the build works under the GitHub Pages sub-path. `.github/workflows/deploy-hangman.yml` builds both browser versions and deploys on pushes to `master` that touch `hangman-vuejs/`, `hangman-react/` or `site/`. The Pages site is assembled as `site/index.html` (a landing page linking both) at the root, Vue at `/vue/` and React at `/react/`.
+- `vite.config.ts` sets `base: './'` so the build works under the GitHub Pages sub-path. `.github/workflows/deploy-hangman.yml` builds all three browser versions and deploys on pushes to `master` that touch `hangman-vuejs/`, `hangman-react/`, `threejs/` or `site/`. The Pages site is assembled as `site/index.html` (a landing page linking all three) at the root, Vue at `/vue/`, React at `/react/` and three.js at `/threejs/`.
 - `node_modules/` and `dist/` are git-ignored.
 
 ## React version (`hangman-react/`)
@@ -100,3 +101,13 @@ Expo app ported from the React version. Run from `hangman-react-native/`: `npm i
 - `src/feedback.ts` — haptics replace the web versions' Web Audio sounds
 - `src/words.ts` — copy of the web word bank; keep it in step
 - `.github/workflows/build-android-apk.yml` builds a release APK in CI (`expo prebuild` then Gradle, debug-signed) and uploads it as the `hangman-react-native-apk` artifact on the workflow run; no Expo account needed. `eas.json` is for cloud builds with `eas build`
+
+## Three.js version (`threejs/`)
+
+Vanilla TypeScript (no UI framework) with a 3D gallows rendered by three.js. Run from `threejs/`: `npm install`, `npm run dev`, `npm run build` (type-check with `tsc`, then build), `npm run typecheck`, `npm run preview`. No test framework or linter; `strict` and `noUncheckedIndexedAccess` are on. Same WSL gotcha: `vite.config.ts` sets `usePolling: true` and `base: './'`; don't remove them.
+
+- `index.html` — static page structure (heading, score, `#stage` canvas container, word, keyboard, colour pickers); the heading and tab title both say "ThreeHangman", keep them in step
+- `src/main.ts` — game state and logic, DOM rendering, keyboard handling, colour pickers; calls `scene.setWrong` / `scene.setOutcome` from `render()`
+- `src/scene.ts` — `GallowsScene`: the three.js scene. Builds the gallows and six figure parts (head, torso, arms, legs) revealed one per wrong guess with a pop-in animation; the figure swings on a loss and the gallows spins once on a win. Transparent canvas so the page background shows; drag to orbit (zoom/pan off)
+- `src/theme.ts` — same defaults and `superhangman-theme-v2` key as the other web versions; also derives the scene `palette` in JS (three.js can't read `color-mix()`), so keep its ratios in step with `src/style.css`
+- `src/words.ts`, `src/sound.ts` — copies of the Vue files; keep them in step
