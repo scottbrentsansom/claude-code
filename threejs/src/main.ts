@@ -119,13 +119,11 @@ function render(): void {
     button.classList.toggle('wrong', used && !word.includes(letter))
   }
 
+  // A win gets a message; a loss shows only the Play again button (the word is
+  // revealed in red in the slots above).
   els.result.hidden = !(won || lost)
-  els.result.className = 'result ' + (won ? 'won' : 'lost')
-  if (won) {
-    els.resultText.textContent = 'You won! 🎉'
-  } else if (lost) {
-    els.resultText.replaceChildren('You lost. The word was ', Object.assign(document.createElement('strong'), { textContent: word }), '.')
-  }
+  els.resultText.hidden = !won
+  els.resultText.textContent = won ? 'You won! 🎉' : ''
 
   scene.setWrong(wrong)
   scene.setOutcome(won ? 'won' : lost ? 'lost' : 'playing')
