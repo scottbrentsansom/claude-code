@@ -17,7 +17,7 @@ body {
   min-height: 100vh;
   display: grid;
   grid-template-columns: minmax(0, 1fr); /* let the game shrink to the viewport on narrow screens */
-  place-items: center;
+  place-items: start center; /* pin to the top instead of centring vertically */
   background: var(--bg);
   color: var(--fg);
   font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;

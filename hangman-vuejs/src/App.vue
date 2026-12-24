@@ -113,7 +113,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 <style scoped>
 .game {
   display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
-  padding: 2rem; width: 100%; max-width: 640px; text-align: center;
+  padding: 0.75rem 2rem 2rem; width: 100%; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
 .score { margin: 0; color: var(--fg); opacity: 0.8; }
