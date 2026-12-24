@@ -1,6 +1,13 @@
 import java.awt.*;
 import java.awt.event.*;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.time.Duration;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
 
@@ -14,6 +21,26 @@ public class Hangman extends JFrame {
     };
 
     private static final int MAX_WRONG = 6;
+
+    // Random words come from Urban Dictionary, with WORDS as the fallback.
+    // Urban Dictionary is user-written and unmoderated, so only single plain-letter
+    // words of a playable length are used, minus a best-effort blocklist (it matches
+    // substrings, so it also skips a few innocent words).
+    private static final String ENDPOINT = "https://api.urbandictionary.com/v0/random";
+    private static final int MIN_LENGTH = 4;
+    private static final int MAX_LENGTH = 12;
+    private static final int BUFFER_TARGET = 5;
+    private static final int GIVE_UP_AFTER_FAILURES = 3;
+    private static final long RETRY_AFTER_MS = 60_000;
+    private static final long FIRST_WORD_WAIT_MS = 3000;
+    private static final String[] BLOCKED = {
+        "fuck", "shit", "cunt", "dick", "cock", "pussy", "bitch", "whore", "slut", "twat",
+        "wank", "bastard", "piss", "porn", "anal", "anus", "penis", "vagina", "boob", "tits",
+        "cum", "jizz", "semen", "sperm", "rape", "rapist", "molest", "pedo", "nazi", "hitler",
+        "nigg", "fag", "dyke", "tranny", "retard", "spic", "chink", "kike", "coon", "homo",
+        "sex", "nude", "naked", "horny", "dildo", "orgasm", "suicide", "kill"
+    };
+    private static final Pattern WORD_FIELD = Pattern.compile("\"word\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     // Game state
     private String word;
@@ -29,10 +56,133 @@ public class Hangman extends JFrame {
     private JButton[] letterButtons;
     private JButton newGameButton;
 
+    // Urban Dictionary word buffer. `buffer` is shared with background threads (guard it
+    // with synchronized); the other fields are only touched on the Swing event thread.
+    private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
+    private final java.util.List<String> buffer = new ArrayList<>();
+    private boolean fetching;
+    private int failures;
+    private long retryAt;
+
     public Hangman() {
         super("Hangman");
         buildUI();
-        startNewGame();
+        awaitFirstWord();
+    }
+
+    /** Give Urban Dictionary a moment to answer; otherwise the first word is local. */
+    private void awaitFirstWord() {
+        setGameEnabled(false);
+        wordLabel.setText(" ");
+        statusLabel.setText("Finding a word...");
+        fetching = true;
+        new SwingWorker<Void, Void>() {
+            @Override protected Void doInBackground() {
+                long deadline = System.currentTimeMillis() + FIRST_WORD_WAIT_MS;
+                while (bufferSize() == 0 && System.currentTimeMillis() < deadline) {
+                    java.util.List<String> words = fetchBatch();
+                    if (words == null) break;
+                    addToBuffer(words);
+                }
+                return null;
+            }
+
+            @Override protected void done() {
+                fetching = false;
+                setGameEnabled(true);
+                startNewGame();
+            }
+        }.execute();
+    }
+
+    private void setGameEnabled(boolean enabled) {
+        for (JButton btn : letterButtons) btn.setEnabled(enabled);
+        newGameButton.setEnabled(enabled);
+    }
+
+    /** The word as a playable lowercase a-z string, or null if it should not be used. */
+    private static String toPlayableWord(String raw) {
+        String w = raw.trim().toLowerCase(Locale.ROOT);
+        if (w.length() < MIN_LENGTH || w.length() > MAX_LENGTH) return null;
+        if (!w.matches("[a-z]+")) return null;
+        for (String bad : BLOCKED) if (w.contains(bad)) return null;
+        return w;
+    }
+
+    /** One request: up to 10 random entries, filtered. Returns null if the request failed. */
+    private java.util.List<String> fetchBatch() {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(URI.create(ENDPOINT))
+                .timeout(Duration.ofSeconds(4)).GET().build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) return null;
+            java.util.List<String> words = new ArrayList<>();
+            Matcher m = WORD_FIELD.matcher(response.body());
+            while (m.find()) {
+                String word = toPlayableWord(m.group(1));
+                if (word != null) words.add(word);
+            }
+            return words;
+        } catch (Exception e) {
+            // Offline, blocked or timed out; the local word bank is used instead.
+            return null;
+        }
+    }
+
+    private int bufferSize() {
+        synchronized (buffer) { return buffer.size(); }
+    }
+
+    private void addToBuffer(java.util.List<String> words) {
+        synchronized (buffer) {
+            for (String w : words) if (!buffer.contains(w)) buffer.add(w);
+        }
+    }
+
+    /** Top the buffer up in the background (one request at a time). Swing event thread only. */
+    private void refillWords() {
+        boolean givenUp = failures >= GIVE_UP_AFTER_FAILURES && System.currentTimeMillis() < retryAt;
+        if (fetching || givenUp || bufferSize() >= BUFFER_TARGET) return;
+        fetching = true;
+        new SwingWorker<java.util.List<String>, Void>() {
+            @Override protected java.util.List<String> doInBackground() { return fetchBatch(); }
+
+            @Override protected void done() {
+                fetching = false;
+                try {
+                    java.util.List<String> words = get();
+                    if (words == null) {
+                        if (++failures >= GIVE_UP_AFTER_FAILURES) retryAt = System.currentTimeMillis() + RETRY_AFTER_MS;
+                    } else {
+                        failures = 0;
+                        addToBuffer(words);
+                    }
+                } catch (Exception e) {
+                    failures++;
+                }
+            }
+        }.execute();
+    }
+
+    /** The next word: a buffered Urban Dictionary one if possible, else a local one. */
+    private String takeWord() {
+        String next = null;
+        synchronized (buffer) {
+            for (int i = 0; i < buffer.size(); i++) {
+                if (!buffer.get(i).equals(word)) {
+                    next = buffer.remove(i);
+                    break;
+                }
+            }
+        }
+        if (next == null) {
+            Random random = new Random();
+            do {
+                next = WORDS[random.nextInt(WORDS.length)];
+            } while (next.equals(word) && WORDS.length > 1);
+        }
+        refillWords();
+        return next;
     }
 
     private void buildUI() {
@@ -122,7 +272,7 @@ public class Hangman extends JFrame {
     }
 
     private void startNewGame() {
-        word = WORDS[new Random().nextInt(WORDS.length)];
+        word = takeWord();
         display = new char[word.length()];
         Arrays.fill(display, '_');
         guessed = new HashSet<>();

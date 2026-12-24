@@ -1,41 +1,51 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
 import HangmanFigure from './src/components/HangmanFigure'
 import ThemePicker from './src/components/ThemePicker'
 import { ThemeProvider, useTheme } from './src/theme'
 import { WORDS, MAX_WRONG } from './src/words'
+import { WordSupply } from './src/urbanWord'
 import { tink, buzz, hooray, sadTrombone } from './src/feedback'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-function randomWord(): string {
-  return WORDS[Math.floor(Math.random() * WORDS.length)] ?? WORDS[0] ?? ''
-}
+const supply = new WordSupply(WORDS)
 
 function Game() {
   const { theme, colors } = useTheme()
-  const [word, setWord] = useState(randomWord)
+  // Empty until the first word arrives (from Urban Dictionary, or the local bank as a fallback).
+  const [word, setWord] = useState('')
+  const wordRef = useRef(word)
+  wordRef.current = word
+  const loading = word === ''
   const [guessed, setGuessed] = useState<ReadonlySet<string>>(new Set())
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
   const wrongCount = [...guessed].filter((l) => !word.includes(l)).length
-  const isWon = [...word].every((l) => guessed.has(l))
+  const isWon = !loading && [...word].every((l) => guessed.has(l))
   const isLost = wrongCount >= MAX_WRONG
   const isOver = isWon || isLost
 
   const newGame = useCallback(() => {
-    setWord((prev) => {
-      let next = randomWord()
-      while (next === prev && WORDS.length > 1) next = randomWord()
-      return next
-    })
+    setWord(supply.take(wordRef.current))
     setGuessed(new Set())
   }, [])
 
+  // Give Urban Dictionary a moment to answer; otherwise the first word is local.
+  useEffect(() => {
+    let cancelled = false
+    void supply.ready().then(() => {
+      if (!cancelled) newGame()
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [newGame])
+
   const guess = (letter: string) => {
-    if (isOver || guessed.has(letter)) return
+    if (loading || isOver || guessed.has(letter)) return
     const correct = word.includes(letter)
     const next = new Set(guessed).add(letter)
     setGuessed(next)
@@ -63,6 +73,7 @@ function Game() {
       <HangmanFigure wrong={wrongCount} />
 
 
+      {loading && <Text style={[dim, styles.loading]}>Finding a word…</Text>}
       <View style={styles.word}>
         {[...word].map((letter, i) => {
           const missed = isLost && !guessed.has(letter)
@@ -101,7 +112,7 @@ function Game() {
               key={letter}
               accessibilityRole="button"
               accessibilityLabel={`Guess ${letter}`}
-              disabled={used || isOver}
+              disabled={used || isOver || loading}
               onPress={() => guess(letter)}
               style={[
                 styles.key,
@@ -151,6 +162,7 @@ const KEY = 38
 const styles = StyleSheet.create({
   game: { alignItems: 'center', gap: 12, paddingTop: 64, paddingBottom: 40, paddingHorizontal: 16 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: 1.6 },
+  loading: { marginVertical: 8, height: 42, lineHeight: 42 },
   word: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginVertical: 8 },
   slot: { width: 32, height: 42, borderBottomWidth: 3, alignItems: 'center', justifyContent: 'flex-end' },
   slotText: { fontSize: 28, fontWeight: '600' },

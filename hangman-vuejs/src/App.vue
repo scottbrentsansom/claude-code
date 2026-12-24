@@ -3,11 +3,15 @@ import { ref, computed, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
 import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
+import { WordSupply } from './urbanWord'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
+const supply = new WordSupply(WORDS)
+
 const word = ref('')
+const loading = ref(true)
 const guessed = ref(new Set<string>())
 const wins = ref(0)
 const losses = ref(0)
@@ -15,25 +19,19 @@ const losses = ref(0)
 const wrongCount = computed(
   () => [...guessed.value].filter((l) => !word.value.includes(l)).length
 )
-const isWon = computed(() => [...word.value].every((l) => guessed.value.has(l)))
+const isWon = computed(() => !loading.value && [...word.value].every((l) => guessed.value.has(l)))
 const isLost = computed(() => wrongCount.value >= MAX_WRONG)
 const isOver = computed(() => isWon.value || isLost.value)
 
 type LetterState = '' | 'correct' | 'wrong'
 
-function randomWord(): string {
-  return WORDS[Math.floor(Math.random() * WORDS.length)] ?? WORDS[0] ?? ''
-}
-
 function newGame(): void {
-  let next = randomWord()
-  while (next === word.value && WORDS.length > 1) next = randomWord()
-  word.value = next
+  word.value = supply.take(word.value)
   guessed.value = new Set()
 }
 
 function guess(letter: string): void {
-  if (isOver.value || guessed.value.has(letter)) return
+  if (loading.value || isOver.value || guessed.value.has(letter)) return
   if (word.value.includes(letter)) playTink()
   else playBuzz()
   guessed.value = new Set(guessed.value).add(letter)
@@ -61,9 +59,12 @@ function onKey(e: KeyboardEvent): void {
   else if (/^[a-z]$/.test(key)) guess(key)
 }
 
-onMounted(() => {
-  newGame()
+onMounted(async () => {
   window.addEventListener('keydown', onKey)
+  // Give Urban Dictionary a moment to answer; otherwise the first word is local.
+  await supply.ready()
+  newGame()
+  loading.value = false
 })
 onUnmounted(() => window.removeEventListener('keydown', onKey))
 </script>
@@ -76,7 +77,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <HangmanFigure :wrong="wrongCount" />
 
 
-    <div class="word">
+    <p v-if="loading" class="loading">Finding a word…</p>
+    <div v-else class="word">
       <span
         v-for="(letter, i) in word"
         :key="i"
@@ -99,7 +101,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         :key="letter"
         class="key"
         :class="letterState(letter)"
-        :disabled="guessed.has(letter) || isOver"
+        :disabled="guessed.has(letter) || isOver || loading"
         @click="guess(letter)"
       >
         {{ letter }}
@@ -117,6 +119,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
 .score { margin: 0; color: var(--fg); opacity: 0.8; }
+.loading { margin: 0.5rem 0; min-height: 2.5rem; line-height: 2.5rem; opacity: 0.8; }
 .word { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin: 0.5rem 0; }
 .slot {
   width: 2rem; height: 2.5rem; border-bottom: 3px solid currentColor;

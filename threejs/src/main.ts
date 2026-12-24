@@ -1,5 +1,6 @@
 import './style.css'
 import { WORDS, MAX_WRONG } from './words'
+import { WordSupply } from './urbanWord'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 import { GallowsScene } from './scene'
 import { applyTheme, isDefaultTheme, loadTheme, palette, DEFAULT_THEME, type Theme } from './theme'
@@ -46,30 +47,28 @@ setTheme(theme)
 
 // ---- game state -----------------------------------------------------------
 
+const supply = new WordSupply(WORDS)
+
+// Empty until the first word arrives (from Urban Dictionary, or the local bank as a fallback).
 let word = ''
 let guessed = new Set<string>()
 let wins = 0
 let losses = 0
 
 const wrongCount = () => [...guessed].filter((l) => !word.includes(l)).length
-const isWon = () => [...word].every((l) => guessed.has(l))
+const isLoading = () => word === ''
+const isWon = () => !isLoading() && [...word].every((l) => guessed.has(l))
 const isLost = () => wrongCount() >= MAX_WRONG
 const isOver = () => isWon() || isLost()
 
-function randomWord(): string {
-  return WORDS[Math.floor(Math.random() * WORDS.length)] ?? WORDS[0] ?? ''
-}
-
 function newGame(): void {
-  let next = randomWord()
-  while (next === word && WORDS.length > 1) next = randomWord()
-  word = next
+  word = supply.take(word)
   guessed = new Set()
   render()
 }
 
 function guess(letter: string): void {
-  if (isOver() || guessed.has(letter)) return
+  if (isLoading() || isOver() || guessed.has(letter)) return
   if (word.includes(letter)) playTink()
   else playBuzz()
   guessed = new Set(guessed).add(letter)
@@ -104,6 +103,7 @@ function render(): void {
   els.score.textContent = `Wins: ${wins} · Losses: ${losses}`
 
   els.word.replaceChildren(
+    ...(isLoading() ? [Object.assign(document.createElement('span'), { className: 'loading', textContent: 'Finding a word…' })] : []),
     ...[...word].map((letter) => {
       const slot = document.createElement('span')
       slot.className = 'slot' + (lost && !guessed.has(letter) ? ' missed' : '')
@@ -114,7 +114,7 @@ function render(): void {
 
   for (const [letter, button] of keys) {
     const used = guessed.has(letter)
-    button.disabled = used || isOver()
+    button.disabled = used || isOver() || isLoading()
     button.classList.toggle('correct', used && word.includes(letter))
     button.classList.toggle('wrong', used && !word.includes(letter))
   }
@@ -140,4 +140,6 @@ window.addEventListener('keydown', (e) => {
   else if (/^[a-z]$/.test(key)) guess(key)
 })
 
-newGame()
+// Give Urban Dictionary a moment to answer; otherwise the first word is local.
+render()
+void supply.ready().then(newGame)

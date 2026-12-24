@@ -10,7 +10,9 @@ The repo holds five independent versions of Hangman:
 - `threejs/` — Vite + TypeScript + three.js version ("ThreeHangman") with a 3D gallows you can drag to rotate, deployed at `/threejs/` on the same Pages site
 - `hangman-react-native/` — Expo + React Native (TypeScript) port of the React version, mobile only, not deployed
 
-They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change both if they should stay in sync.
+They share no code. The word bank and the 6-wrong-guess limit are duplicated, so change them all if they should stay in sync.
+
+Every version picks its words from Urban Dictionary (`https://api.urbandictionary.com/v0/random`) and falls back to the local word bank when that is slow, offline or returns nothing playable. Urban Dictionary is unmoderated, so only single plain-letter words of 4–12 letters that miss a best-effort substring blocklist are used; the blocklist is not a guarantee. The word-fetching code is duplicated: `src/urbanWord.ts` is an identical copy in `hangman-vuejs`, `hangman-react`, `hangman-react-native` and `threejs` (`WordSupply` keeps a small background-filled buffer so starting a round never waits on the network), and `hangman/Hangman.java` has its own port; keep the blocklist and limits in step in all of them.
 
 ## Java version (`hangman/`)
 
@@ -64,7 +66,7 @@ There is no test framework or linter configured. Type-checking via `vue-tsc` (ru
 - All code is TypeScript: `.ts` files and `<script setup lang="ts">` in components
 - `src/App.vue` — all game state and logic (Composition API, `<script setup>`): word selection, guessed-letter set, computed win/loss/wrong-count, win/loss tally, on-screen keyboard, and a global `keydown` listener (letters guess, Enter starts a new round after a game ends)
 - `src/components/HangmanFigure.vue` — SVG gallows; takes a typed `wrong: number` prop and reveals one body part per wrong guess
-- `src/words.ts` — `WORDS` word bank and `MAX_WRONG`
+- `src/words.ts` — `WORDS` word bank (the offline fallback) and `MAX_WRONG`; `src/urbanWord.ts` — `WordSupply`, the Urban Dictionary word source
 - `src/sound.ts` — game sounds synthesised with the Web Audio API (no audio files): `playTink` (correct guess), `playBuzz` (wrong guess), `playSadTrombone` (round lost), `playHooray` (round won). Share one lazily created `AudioContext` via `audio()`
 - `src/env.d.ts` — Vite client type references
 - `src/style.css` — page-level styles and theme CSS variables on `:root`: `--bg` (default black `#000000`) and `--fg` (default white `#ffffff`), plus `--surface`, `--fg-strong` and `--gallows` derived from them with `color-mix()`, and a fixed `--danger` red. Text on filled `--fg` buttons uses `--bg` Components should use these variables, not hard-coded colours
