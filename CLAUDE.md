@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 The repo holds four independent versions of Hangman:
 
 - `hangman/` — Java Swing desktop version
-- `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("SuperHangman"), deployed to GitHub Pages at `/vue/`
+- `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("VueHangman"), deployed to GitHub Pages at `/vue/`
 - `hangman-react/` — React 19 + Vite + TypeScript port of the Vue version, deployed at `/react/` on the same Pages site
 - `hangman-react-native/` — Expo + React Native (TypeScript) port of the React version, mobile only, not deployed
 
@@ -71,7 +71,7 @@ There is no test framework or linter configured. Type-checking via `vue-tsc` (ru
 - `src/components/ColorPickers.vue` — background/text `<input type="color">` pickers and a Reset button, shown below the keyboard. The global `keydown` handler in `App.vue` ignores keys aimed at inputs
 - `index.html` — Vite entry; holds the browser tab `<title>`
 
-The heading "SuperHangman" is in `App.vue`; the tab title is in `index.html`. Keep them in step.
+The heading "VueHangman" is in `App.vue`; the tab title is in `index.html`. Keep them in step.
 
 ### Gotchas
 
