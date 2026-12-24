@@ -64,9 +64,9 @@ export class GallowsScene {
     this.renderer.setClearColor(0x000000, 0) // transparent: the page background shows through
     container.appendChild(this.renderer.domElement)
 
-    this.camera.position.set(3.2, 3.6, 10.5)
+    this.camera.position.set(2.6, 3.3, 8.2)
     this.controls = new OrbitControls(this.camera, this.renderer.domElement)
-    this.controls.target.set(0, 2.4, 0)
+    this.controls.target.set(0, 2.65, 0)
     this.controls.enableDamping = true
     this.controls.enablePan = false
     this.controls.enableZoom = false
