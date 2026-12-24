@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "SuperNativeHangman",
+    "name": "AndroidHangman",
     "slug": "hangman-react-native",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -14,7 +14,7 @@
       }
     },
     "android": {
-      "package": "com.scottbrentsansom.superhangman"
+      "package": "com.scottbrentsansom.androidhangman"
     },
     "ios": {
       "bundleIdentifier": "com.scottbrentsansom.hangmanreactnative",
