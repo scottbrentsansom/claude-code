@@ -70,7 +70,7 @@ export default function App() {
 
   return (
     <main className="game">
-      <h1>React Hangman</h1>
+      <h1>ReactHangman</h1>
       <p className="score">Wins: {wins} · Losses: {losses}</p>
 
       <HangmanFigure wrong={wrongCount} />
