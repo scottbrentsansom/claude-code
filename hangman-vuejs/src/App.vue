@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import HangmanFigure from './components/HangmanFigure.vue'
 import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
+import { definitionFor, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -12,6 +13,8 @@ const supply = new WordSupply(WORDS)
 
 const word = ref('')
 const loading = ref(true)
+// The top definition of the word, shown when the round ends: 'loading', null (none found) or the entry.
+const definition = ref<Definition | null | 'loading'>('loading')
 const guessed = ref(new Set<string>())
 const wins = ref(0)
 const losses = ref(0)
@@ -28,7 +31,16 @@ type LetterState = '' | 'correct' | 'wrong'
 function newGame(): void {
   word.value = supply.take(word.value)
   guessed.value = new Set()
+  void definitionFor(word.value) // warm the cache so the overlay can show it at once
 }
+
+watch(isOver, async (over) => {
+  if (!over) return
+  const current = word.value
+  definition.value = 'loading'
+  const result = await definitionFor(current)
+  if (word.value === current) definition.value = result
+})
 
 function guess(letter: string): void {
   if (loading.value || isOver.value || guessed.value.has(letter)) return
@@ -89,12 +101,6 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       </span>
     </div>
 
-    <div v-if="isOver" class="result" :class="isWon ? 'won' : 'lost'">
-      <p v-if="isWon">You won! 🎉</p>
-      <p v-else>You lost. The word was <strong>{{ word }}</strong>.</p>
-      <button class="play-again" @click="newGame">Play again (Enter)</button>
-    </div>
-
     <div class="keyboard">
       <button
         v-for="letter in ALPHABET"
@@ -109,6 +115,23 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     </div>
 
     <ColorPickers />
+
+    <div v-if="isOver" class="overlay" role="dialog" aria-modal="true" aria-label="Round over">
+      <div class="card">
+        <p class="outcome" :class="isWon ? 'won' : 'lost'">{{ isWon ? 'You won! 🎉' : 'You lost.' }}</p>
+        <h2 class="def-word">{{ word }}</h2>
+        <p v-if="definition === 'loading'" class="definition muted">Looking up the definition…</p>
+        <p v-else-if="definition === null" class="definition muted">No definition found.</p>
+        <template v-else>
+          <p class="definition">{{ definition.text }}</p>
+          <p class="source">
+            Urban Dictionary<template v-if="definition.permalink"> ·
+              <a :href="definition.permalink" target="_blank" rel="noopener noreferrer">full entry</a></template>
+          </p>
+        </template>
+        <button class="play-again" @click="newGame">Play again (Enter)</button>
+      </div>
+    </div>
   </main>
 </template>
 
@@ -132,9 +155,26 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
   font-size: min(1.75rem, calc((100cqw - 4.4rem) / 13.5)); font-weight: 600; text-transform: uppercase; line-height: 2.5rem;
 }
 .slot.missed { color: var(--danger); }
-.result p { margin: 0 0 0.5rem; font-size: 1.25rem; }
-.result.won { color: var(--fg); }
-.result.lost { color: var(--danger); }
+/* End-of-round overlay: the outcome, the word and its top Urban Dictionary definition. */
+.overlay {
+  position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 1rem;
+  background: color-mix(in srgb, var(--bg) 75%, transparent);
+  backdrop-filter: blur(3px);
+  animation: fade-in 0.25s ease-out;
+}
+.overlay .card {
+  width: 100%; max-width: 28rem; max-height: 85vh; overflow-y: auto;
+  padding: 1.25rem; border: 2px solid var(--fg); border-radius: 10px;
+  background: var(--surface); color: var(--fg); text-align: center;
+}
+.overlay .outcome { margin: 0; font-size: 1.1rem; }
+.overlay .outcome.lost { color: var(--danger); }
+.overlay .def-word { margin: 0.25rem 0 0.75rem; font-size: 1.75rem; letter-spacing: 0.05em; text-transform: uppercase; }
+.overlay .definition { margin: 0 0 0.5rem; line-height: 1.45; text-align: left; }
+.overlay .definition.muted { opacity: 0.7; text-align: center; }
+.overlay .source { margin: 0 0 1rem; font-size: 0.8rem; opacity: 0.7; }
+.overlay .source a { color: inherit; }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .play-again {
   padding: 0.6rem 1.4rem; font-size: 1rem; border: 2px solid var(--fg); border-radius: 6px;
   background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;

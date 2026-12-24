@@ -33,6 +33,11 @@ public class Hangman extends JFrame {
     private static final int GIVE_UP_AFTER_FAILURES = 3;
     private static final long RETRY_AFTER_MS = 60_000;
     private static final long FIRST_WORD_WAIT_MS = 3000;
+    private static final String DEFINE_ENDPOINT = "https://api.urbandictionary.com/v0/define";
+    private static final int MAX_DEFINITION_CHARS = 400;
+    // Each entry lists its definition before its thumbs_up count.
+    private static final Pattern DEFINITION_FIELD = Pattern.compile(
+        "\"definition\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\".*?\"thumbs_up\"\\s*:\\s*(\\d+)", Pattern.DOTALL);
     private static final Pattern WORD_FIELD = Pattern.compile("\"word\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"");
 
     // Game state
@@ -319,6 +324,144 @@ public class Hangman extends JFrame {
         wordLabel.setText(formatDisplay());
         canvas.setStage(wrongGuesses);
         canvas.repaint();
+        // Let the board repaint first, then show the end-of-round dialog.
+        SwingUtilities.invokeLater(() -> showRoundOverDialog(won));
+    }
+
+    /** End-of-round dialog: the outcome, the word and its top Urban Dictionary definition. */
+    private void showRoundOverDialog(boolean won) {
+        final String finished = word;
+        JDialog dialog = new JDialog(this, "Round over", true);
+
+        JPanel content = new JPanel(new BorderLayout(0, 10));
+        content.setBorder(new EmptyBorder(16, 20, 16, 20));
+        content.setBackground(new Color(30, 30, 40));
+
+        JLabel outcome = styledLabel(won ? "You win!" : "You lost.", 16, Font.BOLD);
+        outcome.setForeground(won ? new Color(80, 200, 120) : new Color(220, 80, 80));
+        outcome.setHorizontalAlignment(SwingConstants.CENTER);
+        JLabel wordTitle = styledLabel(finished.toUpperCase(Locale.ROOT), 24, Font.BOLD);
+        wordTitle.setForeground(new Color(220, 220, 255));
+        wordTitle.setHorizontalAlignment(SwingConstants.CENTER);
+        JPanel head = new JPanel(new GridLayout(2, 1, 0, 2));
+        head.setOpaque(false);
+        head.add(outcome);
+        head.add(wordTitle);
+        content.add(head, BorderLayout.NORTH);
+
+        JTextArea text = new JTextArea("Looking up the definition...");
+        text.setLineWrap(true);
+        text.setWrapStyleWord(true);
+        text.setEditable(false);
+        text.setOpaque(false);
+        text.setForeground(new Color(220, 220, 255));
+        text.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        JScrollPane scroll = new JScrollPane(text);
+        scroll.setPreferredSize(new Dimension(380, 130));
+        scroll.setBorder(null);
+        scroll.setOpaque(false);
+        scroll.getViewport().setOpaque(false);
+        content.add(scroll, BorderLayout.CENTER);
+
+        JLabel source = styledLabel(" ", 11, Font.PLAIN);
+        source.setForeground(new Color(140, 140, 160));
+        JButton again = new JButton("Play again");
+        styleButton(again, new Color(70, 130, 180));
+        again.addActionListener(e -> {
+            dialog.dispose();
+            startNewGame();
+        });
+        JPanel foot = new JPanel(new BorderLayout(0, 8));
+        foot.setOpaque(false);
+        foot.add(source, BorderLayout.NORTH);
+        foot.add(again, BorderLayout.SOUTH);
+        content.add(foot, BorderLayout.SOUTH);
+
+        new SwingWorker<String, Void>() {
+            @Override protected String doInBackground() { return fetchTopDefinition(finished); }
+
+            @Override protected void done() {
+                try {
+                    String definition = get();
+                    text.setText(definition == null ? "No definition found." : definition);
+                    source.setText(definition == null ? " " : "Urban Dictionary");
+                } catch (Exception e) {
+                    text.setText("No definition found.");
+                }
+                text.setCaretPosition(0);
+            }
+        }.execute();
+
+        dialog.setContentPane(content);
+        dialog.getRootPane().setDefaultButton(again);
+        dialog.pack();
+        dialog.setLocationRelativeTo(this);
+        dialog.setVisible(true);
+    }
+
+    /** The top (most thumbs up) Urban Dictionary definition of the word, or null. */
+    private String fetchTopDefinition(String term) {
+        try {
+            HttpRequest request = HttpRequest.newBuilder(
+                    URI.create(DEFINE_ENDPOINT + "?term=" + java.net.URLEncoder.encode(term, "UTF-8")))
+                .timeout(Duration.ofSeconds(4)).GET().build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            return response.statusCode() == 200 ? parseTopDefinition(response.body()) : null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Picks the entry with the most thumbs up (the first on a tie) from the define response, cleaned up. */
+    static String parseTopDefinition(String json) {
+        Matcher m = DEFINITION_FIELD.matcher(json);
+        String best = null;
+        long bestUp = -1;
+        while (m.find()) {
+            long up = Long.parseLong(m.group(2));
+            String text = cleanDefinition(unescapeJson(m.group(1)));
+            if (!text.isEmpty() && up > bestUp) {
+                best = text;
+                bestUp = up;
+            }
+        }
+        return best;
+    }
+
+    /** Drops Urban Dictionary's [link] brackets, collapses whitespace and caps the length. */
+    static String cleanDefinition(String raw) {
+        String text = raw.replaceAll("\\[([^\\]]*)\\]", "$1").replaceAll("\\s+", " ").trim();
+        if (text.length() <= MAX_DEFINITION_CHARS) return text;
+        String cut = text.substring(0, MAX_DEFINITION_CHARS);
+        int space = cut.lastIndexOf(' ');
+        return cut.substring(0, Math.max(space, MAX_DEFINITION_CHARS / 2)).stripTrailing() + "\u2026";
+    }
+
+    private static String unescapeJson(String s) {
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c != '\\' || i + 1 >= s.length()) {
+                out.append(c);
+                continue;
+            }
+            char n = s.charAt(++i);
+            switch (n) {
+                case 'n': out.append('\n'); break;
+                case 'r': out.append('\r'); break;
+                case 't': out.append('\t'); break;
+                case 'b': out.append('\b'); break;
+                case 'f': out.append('\f'); break;
+                case 'u':
+                    if (i + 4 < s.length()) {
+                        out.append((char) Integer.parseInt(s.substring(i + 1, i + 5), 16));
+                        i += 4;
+                    }
+                    break;
+                default: out.append(n); // \" \\ \/
+            }
+        }
+        return out.toString();
     }
 
     private void refresh() {

@@ -3,6 +3,7 @@ import HangmanFigure from './components/HangmanFigure'
 import ColorPickers from './components/ColorPickers'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
+import { definitionFor, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -25,8 +26,10 @@ export default function App() {
   const isOver = isWon || isLost
 
   const newGame = useCallback(() => {
-    setWord(supply.take(wordRef.current))
+    const next = supply.take(wordRef.current)
+    setWord(next)
     setGuessed(new Set())
+    void definitionFor(next) // warm the cache so the overlay can show it at once
   }, [])
 
   const guess = useCallback(
@@ -50,6 +53,20 @@ export default function App() {
   )
 
   // Keep the latest handlers reachable from one stable window listener.
+  // The top definition of the word, shown when the round ends: 'loading', null (none found) or the entry.
+  const [definition, setDefinition] = useState<Definition | null | 'loading'>('loading')
+  useEffect(() => {
+    if (!isOver) return
+    let cancelled = false
+    setDefinition('loading')
+    void definitionFor(word).then((result) => {
+      if (!cancelled) setDefinition(result)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [isOver, word])
+
   const handlers = useRef({ guess, newGame, isOver })
   handlers.current = { guess, newGame, isOver }
 
@@ -95,21 +112,6 @@ export default function App() {
         ))}
       </div>
 
-      {isOver && (
-        <div className={'result ' + (isWon ? 'won' : 'lost')}>
-          {isWon ? (
-            <p>You won! 🎉</p>
-          ) : (
-            <p>
-              You lost. The word was <strong>{word}</strong>.
-            </p>
-          )}
-          <button className="play-again" onClick={newGame}>
-            Play again (Enter)
-          </button>
-        </div>
-      )}
-
       <div className="keyboard">
         {ALPHABET.map((letter) => {
           const state = !guessed.has(letter) ? '' : word.includes(letter) ? ' correct' : ' wrong'
@@ -127,6 +129,38 @@ export default function App() {
       </div>
 
       <ColorPickers />
+
+      {isOver && (
+        <div className="overlay" role="dialog" aria-modal="true" aria-label="Round over">
+          <div className="card">
+            <p className={'outcome ' + (isWon ? 'won' : 'lost')}>{isWon ? 'You won! 🎉' : 'You lost.'}</p>
+            <h2 className="def-word">{word}</h2>
+            {definition === 'loading' ? (
+              <p className="definition muted">Looking up the definition…</p>
+            ) : definition === null ? (
+              <p className="definition muted">No definition found.</p>
+            ) : (
+              <>
+                <p className="definition">{definition.text}</p>
+                <p className="source">
+                  Urban Dictionary
+                  {definition.permalink && (
+                    <>
+                      {' · '}
+                      <a href={definition.permalink} target="_blank" rel="noopener noreferrer">
+                        full entry
+                      </a>
+                    </>
+                  )}
+                </p>
+              </>
+            )}
+            <button className="play-again" onClick={newGame}>
+              Play again (Enter)
+            </button>
+          </div>
+        </div>
+      )}
     </main>
   )
 }
