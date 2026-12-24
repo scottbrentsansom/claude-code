@@ -62,7 +62,6 @@ function Game() {
 
       <HangmanFigure wrong={wrongCount} />
 
-      <Text style={dim}>Wrong guesses: {wrongCount} / {MAX_WRONG}</Text>
 
       <View style={styles.word}>
         {[...word].map((letter, i) => {

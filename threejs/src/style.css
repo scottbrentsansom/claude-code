@@ -27,7 +27,7 @@ body {
   padding: 1rem 2rem; width: 100%; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
-.score, .lives { margin: 0; opacity: 0.8; }
+.score { margin: 0; opacity: 0.8; }
 
 /* The three.js canvas fills this box; drag it to rotate the gallows. */
 .stage { position: relative; width: 100%; max-width: 520px; height: min(42vh, 340px); cursor: grab; touch-action: none; }

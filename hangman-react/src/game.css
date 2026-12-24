@@ -3,7 +3,7 @@
   padding: 2rem; width: 100%; max-width: 640px; text-align: center;
 }
 h1 { margin: 0; letter-spacing: 0.05em; }
-.score, .lives { margin: 0; color: var(--fg); opacity: 0.8; }
+.score { margin: 0; color: var(--fg); opacity: 0.8; }
 .word { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin: 0.5rem 0; }
 .slot {
   width: 2rem; height: 2.5rem; border-bottom: 3px solid currentColor;
