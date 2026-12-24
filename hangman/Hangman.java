@@ -25,10 +25,13 @@ public class Hangman extends JFrame {
     // Random words come from Urban Dictionary, with WORDS as the fallback.
     // Urban Dictionary is user-written and unmoderated, and nothing is filtered for
     // content; entries are only filtered so they are playable (a single word of
-    // plain letters and a sensible length).
+    // plain letters, 4 to 8 long).
     private static final String ENDPOINT = "https://api.urbandictionary.com/v0/random";
     private static final int MIN_LENGTH = 4;
-    private static final int MAX_LENGTH = 12;
+    private static final int MAX_LENGTH = 8;
+    // The local fallback words are held to the same length limit.
+    private static final String[] SHORT_WORDS =
+        Arrays.stream(WORDS).filter(w -> w.length() <= MAX_LENGTH).toArray(String[]::new);
     private static final int BUFFER_TARGET = 5;
     private static final int GIVE_UP_AFTER_FAILURES = 3;
     private static final long RETRY_AFTER_MS = 60_000;
@@ -170,8 +173,8 @@ public class Hangman extends JFrame {
         if (next == null) {
             Random random = new Random();
             do {
-                next = WORDS[random.nextInt(WORDS.length)];
-            } while (next.equals(word) && WORDS.length > 1);
+                next = SHORT_WORDS[random.nextInt(SHORT_WORDS.length)];
+            } while (next.equals(word) && SHORT_WORDS.length > 1);
         }
         refillWords();
         return next;

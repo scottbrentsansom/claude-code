@@ -3,11 +3,11 @@
 //
 // Urban Dictionary is user-written and unmoderated, and nothing is filtered for
 // content. Entries are only filtered so they are playable: a single word of plain
-// letters and a sensible length.
+// letters of 4 to 8 letters. The local fallback words are held to the same limit.
 
 const ENDPOINT = 'https://api.urbandictionary.com/v0/random'
 const MIN_LENGTH = 4
-const MAX_LENGTH = 12
+const MAX_LENGTH = 8
 const BUFFER_TARGET = 5
 const REQUEST_TIMEOUT_MS = 4000
 const GIVE_UP_AFTER_FAILURES = 3
@@ -59,7 +59,13 @@ export class WordSupply {
   private failures = 0
   private retryAt = 0
 
-  constructor(private readonly fallback: readonly string[]) {}
+  private readonly fallback: readonly string[]
+
+  constructor(fallback: readonly string[]) {
+    // Hold the local words to the same length limit (unless that would leave none).
+    const short = fallback.filter((word) => word.length <= MAX_LENGTH)
+    this.fallback = short.length > 0 ? short : fallback
+  }
 
   private get givenUp(): boolean {
     return this.failures >= GIVE_UP_AFTER_FAILURES && Date.now() < this.retryAt
