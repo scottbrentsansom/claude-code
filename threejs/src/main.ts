@@ -1,6 +1,7 @@
 import './style.css'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
+import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 import { GallowsScene } from './scene'
@@ -30,6 +31,7 @@ const els = {
   pickBg: $<HTMLInputElement>('pick-bg'),
   pickFg: $<HTMLInputElement>('pick-fg'),
   reset: $<HTMLButtonElement>('reset'),
+  urban: $<HTMLButtonElement>('urban'),
 }
 
 // ---- theme ----------------------------------------------------------------
@@ -53,7 +55,22 @@ setTheme(theme)
 
 // ---- game state -----------------------------------------------------------
 
-const supply = new WordSupply(WORDS)
+// Urban Dictionary words and definitions are opt-in; the local word bank is the default.
+let urbanOn = loadUrbanOptIn()
+const supply = new WordSupply(WORDS, urbanOn)
+
+function renderUrbanToggle(): void {
+  els.urban.textContent = `Urban Dictionary (unmoderated): ${urbanOn ? 'On' : 'Off'}`
+  els.urban.setAttribute('aria-pressed', String(urbanOn))
+}
+els.urban.addEventListener('click', () => {
+  els.urban.blur() // so Enter still starts the next round instead of pressing this button again
+  urbanOn = !urbanOn
+  saveUrbanOptIn(urbanOn)
+  supply.setEnabled(urbanOn) // takes effect from the next round
+  renderUrbanToggle()
+})
+renderUrbanToggle()
 
 // Empty until the first word arrives (from Urban Dictionary, or the local bank as a fallback).
 let word = ''
@@ -70,7 +87,7 @@ const isOver = () => isWon() || isLost()
 function newGame(): void {
   word = supply.take(word)
   guessed = new Set()
-  void definitionFor(word) // warm the cache so the overlay can show it at once
+  if (urbanOn) void definitionFor(word) // warm the cache so the overlay can show it at once
   render()
 }
 
@@ -122,6 +139,12 @@ function showOverlay(won: boolean, lost: boolean): void {
   els.outcome.textContent = won ? 'You won! 🎉' : ''
   els.outcome.hidden = !won
   els.defWord.textContent = word
+  // Definitions come from Urban Dictionary, so they only show to players who opted in.
+  els.definition.hidden = !urbanOn
+  if (!urbanOn) {
+    els.source.hidden = true
+    return
+  }
   els.definition.textContent = 'Looking up the definition…'
   els.definition.className = 'definition muted'
   els.source.hidden = true
@@ -176,6 +199,8 @@ window.addEventListener('keydown', (e) => {
   // Let form controls (the colour pickers) keep their own keys.
   if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return
   const key = e.key.toLowerCase()
+  // Enter on a focused button (such as the Urban Dictionary toggle) activates that button.
+  if (key === 'enter' && e.target instanceof HTMLElement && e.target.closest('button')) return
   if (key === 'enter' && isOver()) newGame()
   else if (/^[a-z]$/.test(key)) guess(key)
 })

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
 import { StatusBar } from 'expo-status-bar'
+import AsyncStorage from '@react-native-async-storage/async-storage'
 import HangmanFigure from './src/components/HangmanFigure'
 import ThemePicker from './src/components/ThemePicker'
 import { ThemeProvider, useTheme } from './src/theme'
@@ -11,6 +12,9 @@ import { tink, buzz, hooray, sadTrombone } from './src/feedback'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
+// Urban Dictionary words and definitions are opt-in (off until the player switches them on),
+// and the choice is remembered. The local word bank is the default.
+const URBAN_KEY = 'hangman-urban-dictionary'
 const supply = new WordSupply(WORDS)
 
 function Game() {
@@ -21,6 +25,9 @@ function Game() {
   wordRef.current = word
   const loading = word === ''
   const [guessed, setGuessed] = useState<ReadonlySet<string>>(new Set())
+  const [urbanOn, setUrbanOn] = useState(false)
+  const urbanRef = useRef(urbanOn)
+  urbanRef.current = urbanOn
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
@@ -33,13 +40,13 @@ function Game() {
     const next = supply.take(wordRef.current)
     setWord(next)
     setGuessed(new Set())
-    void definitionFor(next) // warm the cache so the overlay can show it at once
+    if (urbanRef.current) void definitionFor(next) // warm the cache so the overlay can show it at once
   }, [])
 
   // The top definition of the word, shown when the round ends: 'loading', null (none found) or the entry.
   const [definition, setDefinition] = useState<Definition | null | 'loading'>('loading')
   useEffect(() => {
-    if (!isOver) return
+    if (!isOver || !urbanOn) return
     let cancelled = false
     setDefinition('loading')
     void definitionFor(word).then((result) => {
@@ -48,18 +55,33 @@ function Game() {
     return () => {
       cancelled = true
     }
-  }, [isOver, word])
+  }, [isOver, word, urbanOn])
 
-  // Give Urban Dictionary a moment to answer; otherwise the first word is local.
+  // Read the saved Urban Dictionary choice, then start. If it is on, give Urban Dictionary a
+  // moment to answer; otherwise the first word is local.
   useEffect(() => {
     let cancelled = false
-    void supply.ready().then(() => {
+    void (async () => {
+      const stored = await AsyncStorage.getItem(URBAN_KEY).catch(() => null)
+      if (cancelled) return
+      const on = stored === '1'
+      urbanRef.current = on
+      setUrbanOn(on)
+      supply.setEnabled(on)
+      await supply.ready()
       if (!cancelled) newGame()
-    })
+    })()
     return () => {
       cancelled = true
     }
   }, [newGame])
+
+  const toggleUrban = () => {
+    const next = !urbanOn
+    setUrbanOn(next)
+    supply.setEnabled(next) // takes effect from the next round
+    void (next ? AsyncStorage.setItem(URBAN_KEY, '1') : AsyncStorage.removeItem(URBAN_KEY)).catch(() => {})
+  }
 
   const guess = (letter: string) => {
     if (loading || isOver || guessed.has(letter)) return
@@ -149,6 +171,21 @@ function Game() {
 
       <ThemePicker />
 
+      <Pressable
+        accessibilityRole="switch"
+        accessibilityState={{ checked: urbanOn }}
+        accessibilityHint="Words and definitions from Urban Dictionary, which is unmoderated and can be crude or explicit. Takes effect from the next round."
+        onPress={toggleUrban}
+        style={[
+          styles.urban,
+          { borderColor: colors.fg, backgroundColor: urbanOn ? colors.fg : colors.surface },
+        ]}
+      >
+        <Text style={{ color: urbanOn ? colors.bg : colors.fg, fontSize: 14 }}>
+          Urban Dictionary (unmoderated): {urbanOn ? 'On' : 'Off'}
+        </Text>
+      </Pressable>
+
       {/* End-of-round overlay: the outcome, the word and its top Urban Dictionary definition. */}
       <Modal visible={isOver} transparent animationType="fade" onRequestClose={newGame}>
         <View style={[styles.backdrop, { backgroundColor: colors.bg + 'bf' }]}>
@@ -157,16 +194,18 @@ function Game() {
               {isWon ? 'You won! 🎉' : 'You lost.'}
             </Text>
             <Text style={[styles.defWord, { color: colors.fg }]}>{word.toUpperCase()}</Text>
-            <ScrollView style={styles.defScroll}>
-              {definition === 'loading' ? (
-                <Text style={[styles.muted, { color: colors.fg }]}>Looking up the definition…</Text>
-              ) : definition === null ? (
-                <Text style={[styles.muted, { color: colors.fg }]}>No definition found.</Text>
-              ) : (
-                <Text style={[styles.definition, { color: colors.fg }]}>{definition.text}</Text>
-              )}
-            </ScrollView>
-            {definition !== null && definition !== 'loading' && (
+            {urbanOn && (
+              <ScrollView style={styles.defScroll}>
+                {definition === 'loading' ? (
+                  <Text style={[styles.muted, { color: colors.fg }]}>Looking up the definition…</Text>
+                ) : definition === null ? (
+                  <Text style={[styles.muted, { color: colors.fg }]}>No definition found.</Text>
+                ) : (
+                  <Text style={[styles.definition, { color: colors.fg }]}>{definition.text}</Text>
+                )}
+              </ScrollView>
+            )}
+            {urbanOn && definition !== null && definition !== 'loading' && (
               <Text style={[styles.source, { color: colors.fg }]}>
                 Urban Dictionary
                 {definition.permalink !== '' && (
@@ -223,6 +262,7 @@ const styles = StyleSheet.create({
   muted: { fontSize: 16, opacity: 0.7, textAlign: 'center' },
   source: { fontSize: 12, opacity: 0.7 },
   link: { textDecorationLine: 'underline' },
+  urban: { marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 2, borderRadius: 6, maxWidth: '100%' },
   playAgain: { paddingHorizontal: 22, paddingVertical: 10, borderWidth: 2, borderRadius: 6 },
   keyboard: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, maxWidth: 9 * (KEY + 6) },
   key: { width: KEY, height: KEY, borderWidth: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },

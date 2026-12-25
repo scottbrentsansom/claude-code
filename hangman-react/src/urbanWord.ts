@@ -4,6 +4,9 @@
 // Urban Dictionary is user-written and unmoderated, and nothing is filtered for
 // content. Entries are only filtered so they are playable: a single word of plain
 // letters and a sensible length.
+//
+// It is opt-in: a WordSupply starts switched off and hands out local words only (and
+// makes no network requests) until setEnabled(true) is called.
 
 const ENDPOINT = 'https://api.urbandictionary.com/v0/random'
 const MIN_LENGTH = 4
@@ -52,14 +55,31 @@ const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
  * Keeps a small buffer of Urban Dictionary words topped up in the background, so
  * starting a round never waits on the network. When the buffer is empty (still
  * loading, offline, or nothing playable came back) it hands out a local word.
+ * While switched off it only ever hands out local words and never touches the network.
  */
 export class WordSupply {
   private buffer: string[] = []
   private inFlight: Promise<void> | null = null
   private failures = 0
   private retryAt = 0
+  private on: boolean
 
-  constructor(private readonly fallback: readonly string[]) {}
+  constructor(private readonly fallback: readonly string[], enabled = false) {
+    this.on = enabled
+  }
+
+  get enabled(): boolean {
+    return this.on
+  }
+
+  /** Switch Urban Dictionary words on or off. Switching on starts filling the buffer at once. */
+  setEnabled(on: boolean): void {
+    this.on = on
+    if (on) {
+      this.failures = 0 // an explicit opt-in always gets a fresh try
+      void this.refill()
+    }
+  }
 
   private get givenUp(): boolean {
     return this.failures >= GIVE_UP_AFTER_FAILURES && Date.now() < this.retryAt
@@ -68,7 +88,7 @@ export class WordSupply {
   /** Top the buffer up in the background (one request at a time). */
   refill(): Promise<void> {
     if (this.inFlight) return this.inFlight
-    if (this.buffer.length >= BUFFER_TARGET || this.givenUp) return Promise.resolve()
+    if (!this.on || this.buffer.length >= BUFFER_TARGET || this.givenUp) return Promise.resolve()
     this.inFlight = fetchBatch()
       .then(({ words, ok }) => {
         if (ok) this.failures = 0
@@ -84,14 +104,14 @@ export class WordSupply {
   /** Wait (up to `timeoutMs`) until at least one Urban Dictionary word is buffered. */
   async ready(timeoutMs = 3000): Promise<void> {
     const deadline = Date.now() + timeoutMs
-    while (this.buffer.length === 0 && Date.now() < deadline && !this.givenUp) {
+    while (this.on && this.buffer.length === 0 && Date.now() < deadline && !this.givenUp) {
       await Promise.race([this.refill(), sleep(deadline - Date.now())])
     }
   }
 
   /** The next word: a buffered Urban Dictionary one if possible, else a local one. */
   take(avoid = ''): string {
-    const i = this.buffer.findIndex((word) => word !== avoid)
+    const i = this.on ? this.buffer.findIndex((word) => word !== avoid) : -1
     let word: string | undefined = i >= 0 ? this.buffer.splice(i, 1)[0] : undefined
     if (word === undefined) {
       do {
