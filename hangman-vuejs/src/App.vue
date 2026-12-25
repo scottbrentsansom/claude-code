@@ -4,12 +4,23 @@ import HangmanFigure from './components/HangmanFigure.vue'
 import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
+import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
-const supply = new WordSupply(WORDS)
+// Urban Dictionary words and definitions are opt-in; the local word bank is the default.
+const urbanOn = ref(loadUrbanOptIn())
+const supply = new WordSupply(WORDS, urbanOn.value)
+
+function toggleUrban(e: MouseEvent): void {
+  // Drop focus so Enter still starts the next round instead of pressing this button again.
+  if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur()
+  urbanOn.value = !urbanOn.value
+  saveUrbanOptIn(urbanOn.value)
+  supply.setEnabled(urbanOn.value) // takes effect from the next round
+}
 
 const word = ref('')
 const loading = ref(true)
@@ -31,11 +42,11 @@ type LetterState = '' | 'correct' | 'wrong'
 function newGame(): void {
   word.value = supply.take(word.value)
   guessed.value = new Set()
-  void definitionFor(word.value) // warm the cache so the overlay can show it at once
+  if (urbanOn.value) void definitionFor(word.value) // warm the cache so the overlay can show it at once
 }
 
 watch(isOver, async (over) => {
-  if (!over) return
+  if (!over || !urbanOn.value) return
   const current = word.value
   definition.value = 'loading'
   const result = await definitionFor(current)
@@ -67,6 +78,8 @@ function onKey(e: KeyboardEvent): void {
   // Let form controls (the colour pickers) keep their own keys.
   if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea')) return
   const key = e.key.toLowerCase()
+  // Enter on a focused button (such as the Urban Dictionary toggle) activates that button.
+  if (key === 'enter' && e.target instanceof HTMLElement && e.target.closest('button')) return
   if (key === 'enter' && isOver.value) newGame()
   else if (/^[a-z]$/.test(key)) guess(key)
 }
@@ -116,18 +129,30 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <ColorPickers />
 
+    <button
+      type="button"
+      class="urban-toggle"
+      :aria-pressed="urbanOn"
+      title="Words and definitions from Urban Dictionary, which is unmoderated and can be crude or explicit. Takes effect from the next round."
+      @click="toggleUrban"
+    >
+      Urban Dictionary (unmoderated): {{ urbanOn ? 'On' : 'Off' }}
+    </button>
+
     <div v-if="isOver" class="overlay" role="dialog" aria-modal="true" aria-label="Round over">
       <div class="card">
         <p class="outcome" :class="isWon ? 'won' : 'lost'">{{ isWon ? 'You won! 🎉' : 'You lost.' }}</p>
         <h2 class="def-word">{{ word }}</h2>
-        <p v-if="definition === 'loading'" class="definition muted">Looking up the definition…</p>
-        <p v-else-if="definition === null" class="definition muted">No definition found.</p>
-        <template v-else>
-          <p class="definition">{{ definition.text }}</p>
-          <p class="source">
-            Urban Dictionary<template v-if="definition.permalink"> ·
-              <a :href="definition.permalink" target="_blank" rel="noopener noreferrer">full entry</a></template>
-          </p>
+        <template v-if="urbanOn">
+          <p v-if="definition === 'loading'" class="definition muted">Looking up the definition…</p>
+          <p v-else-if="definition === null" class="definition muted">No definition found.</p>
+          <template v-else>
+            <p class="definition">{{ definition.text }}</p>
+            <p class="source">
+              Urban Dictionary<template v-if="definition.permalink"> ·
+                <a :href="definition.permalink" target="_blank" rel="noopener noreferrer">full entry</a></template>
+            </p>
+          </template>
         </template>
         <button class="play-again" @click="newGame">Play again (Enter)</button>
       </div>
@@ -180,6 +205,13 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
   background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;
 }
 .play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
+.urban-toggle {
+  padding: 0.3rem 0.8rem; font-size: 0.9rem; cursor: pointer; max-width: 100%;
+  border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
+}
+.urban-toggle:hover { background: var(--fg); color: var(--bg); }
+.urban-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
+.urban-toggle[aria-pressed='true']:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard {
   display: grid; grid-template-columns: repeat(9, minmax(0, 2.6rem)); gap: 0.4rem; margin-top: 0.5rem;
   width: 100%; max-width: 26.6rem; /* shrink the keys on narrow screens instead of overflowing */

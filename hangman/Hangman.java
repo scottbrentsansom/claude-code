@@ -7,6 +7,7 @@ import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.*;
 import java.util.regex.Matcher;
+import java.util.prefs.Preferences;
 import java.util.regex.Pattern;
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -22,10 +23,13 @@ public class Hangman extends JFrame {
 
     private static final int MAX_WRONG = 6;
 
-    // Random words come from Urban Dictionary, with WORDS as the fallback.
+    // Random words come from Urban Dictionary, with WORDS as the fallback, but only once
+    // the player opts in with the toggle button (off by default; the choice is remembered).
     // Urban Dictionary is user-written and unmoderated, and nothing is filtered for
     // content; entries are only filtered so they are playable (a single word of
     // plain letters and a sensible length).
+    private static final Preferences PREFS = Preferences.userNodeForPackage(Hangman.class);
+    private static final String PREF_URBAN = "urbanDictionary";
     private static final String ENDPOINT = "https://api.urbandictionary.com/v0/random";
     private static final int MIN_LENGTH = 4;
     private static final int MAX_LENGTH = 12;
@@ -53,11 +57,13 @@ public class Hangman extends JFrame {
     private JLabel guessedLabel;
     private JButton[] letterButtons;
     private JButton newGameButton;
+    private JToggleButton urbanToggle;
 
     // Urban Dictionary word buffer. `buffer` is shared with background threads (guard it
     // with synchronized); the other fields are only touched on the Swing event thread.
     private final HttpClient http = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(4)).build();
     private final java.util.List<String> buffer = new ArrayList<>();
+    private boolean urbanOn = PREFS.getBoolean(PREF_URBAN, false);
     private boolean fetching;
     private int failures;
     private long retryAt;
@@ -65,7 +71,8 @@ public class Hangman extends JFrame {
     public Hangman() {
         super("Hangman");
         buildUI();
-        awaitFirstWord();
+        if (urbanOn) awaitFirstWord();
+        else startNewGame();
     }
 
     /** Give Urban Dictionary a moment to answer; otherwise the first word is local. */
@@ -139,7 +146,7 @@ public class Hangman extends JFrame {
     /** Top the buffer up in the background (one request at a time). Swing event thread only. */
     private void refillWords() {
         boolean givenUp = failures >= GIVE_UP_AFTER_FAILURES && System.currentTimeMillis() < retryAt;
-        if (fetching || givenUp || bufferSize() >= BUFFER_TARGET) return;
+        if (!urbanOn || fetching || givenUp || bufferSize() >= BUFFER_TARGET) return;
         fetching = true;
         new SwingWorker<java.util.List<String>, Void>() {
             @Override protected java.util.List<String> doInBackground() { return fetchBatch(); }
@@ -165,7 +172,7 @@ public class Hangman extends JFrame {
     private String takeWord() {
         String next = null;
         synchronized (buffer) {
-            for (int i = 0; i < buffer.size(); i++) {
+            for (int i = 0; urbanOn && i < buffer.size(); i++) {
                 if (!buffer.get(i).equals(word)) {
                     next = buffer.remove(i);
                     break;
@@ -221,8 +228,22 @@ public class Hangman extends JFrame {
         newGameButton = new JButton("New Game");
         styleButton(newGameButton, new Color(70, 130, 180));
         newGameButton.addActionListener(e -> startNewGame());
-        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0));
+        urbanToggle = new JToggleButton(urbanLabel(), urbanOn);
+        urbanToggle.setToolTipText("Words and definitions from Urban Dictionary, which is unmoderated and can be "
+            + "crude or explicit. Takes effect from the next round.");
+        urbanToggle.setFocusPainted(false);
+        urbanToggle.addActionListener(e -> {
+            urbanOn = urbanToggle.isSelected();
+            urbanToggle.setText(urbanLabel());
+            PREFS.putBoolean(PREF_URBAN, urbanOn);
+            if (urbanOn) {
+                failures = 0; // an explicit opt-in always gets a fresh try
+                refillWords();
+            }
+        });
+        JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnRow.setOpaque(false);
+        btnRow.add(urbanToggle);
         btnRow.add(newGameButton);
         right.add(btnRow, BorderLayout.SOUTH);
 
@@ -231,6 +252,10 @@ public class Hangman extends JFrame {
         setContentPane(root);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    private String urbanLabel() {
+        return "Urban Dictionary (unmoderated): " + (urbanOn ? "On" : "Off");
     }
 
     private JPanel buildKeyboard() {
@@ -361,7 +386,7 @@ public class Hangman extends JFrame {
         scroll.setBorder(null);
         scroll.setOpaque(false);
         scroll.getViewport().setOpaque(false);
-        content.add(scroll, BorderLayout.CENTER);
+        if (urbanOn) content.add(scroll, BorderLayout.CENTER);
 
         JLabel source = styledLabel(" ", 11, Font.PLAIN);
         source.setForeground(new Color(140, 140, 160));
@@ -373,11 +398,12 @@ public class Hangman extends JFrame {
         });
         JPanel foot = new JPanel(new BorderLayout(0, 8));
         foot.setOpaque(false);
-        foot.add(source, BorderLayout.NORTH);
+        if (urbanOn) foot.add(source, BorderLayout.NORTH);
         foot.add(again, BorderLayout.SOUTH);
         content.add(foot, BorderLayout.SOUTH);
 
-        new SwingWorker<String, Void>() {
+        // Definitions come from Urban Dictionary, so they are only fetched for players who opted in.
+        if (urbanOn) new SwingWorker<String, Void>() {
             @Override protected String doInBackground() { return fetchTopDefinition(finished); }
 
             @Override protected void done() {
