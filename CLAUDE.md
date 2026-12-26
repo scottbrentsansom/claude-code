@@ -22,6 +22,8 @@ Every version has a **Hint** button (`Hint (costs a guess)`), one use per round.
 
 The three web versions (Vue, React, three.js) also have a **Sound** toggle button (`Sound: On/Off`, next to the Urban Dictionary toggle). It lives in `src/sound.ts` (an identical copy in all three): `isMuted()` / `setMuted()`, remembered in `localStorage` under `hangman-muted`. While muted every `play*` function returns before it creates an `AudioContext` or schedules a note, and muting closes the context so a sound still playing (such as the sad trombone) is cut off. Like the Urban toggle it drops focus after a click so Enter still starts the next round. React Native has only haptics (no sound) and the Java version has no sound at all, so neither has the toggle.
 
+Every version shows a small, faint **build number** in a corner: `build <commit count>_<short hash>` (for example `build 75_6ab875e`), computed in CI from `git rev-list --count HEAD` and `git rev-parse --short HEAD` (so the checkout uses `fetch-depth: 0`), which makes it the same in all five versions built from one commit. Local runs show `build dev`. The web versions read `VITE_BUILD_ID` through `src/build.ts` (an identical copy in `hangman-vuejs`, `hangman-react` and `threejs`) and show it in a fixed `.build-id` span in the bottom-right corner, which takes no layout space. React Native reads `EXPO_PUBLIC_BUILD_ID` (`src/build.ts`) and shows it at the bottom of the scroll view. Java reads `build=` from a `build.properties` file that `build-java.yml` writes into the jar (`Hangman.buildId()`) and shows it in the window's bottom-right corner. A PR build uses the merge commit GitHub makes for it, so its hash is not a commit on any branch.
+
 ## Java version (`hangman-java/`)
 
 ### Commands

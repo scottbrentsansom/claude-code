@@ -4,6 +4,7 @@ import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
+import { BUILD_ID } from './build'
 import { GallowsScene } from './scene'
 import { applyTheme, isDefaultTheme, loadTheme, palette, DEFAULT_THEME, type Theme } from './theme'
 
@@ -74,6 +75,8 @@ els.urban.addEventListener('click', () => {
   renderUrbanToggle()
 })
 renderUrbanToggle()
+
+$<HTMLElement>('build-id').textContent = `build ${BUILD_ID}`
 
 // Sound can be muted; the choice is remembered.
 function renderSoundToggle(): void {

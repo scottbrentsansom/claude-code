@@ -7,6 +7,7 @@ import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
+import { BUILD_ID } from './build'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -230,10 +231,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
         <button class="play-again" @click="newGame">Play again (Enter)</button>
       </div>
     </div>
+    <span class="build-id">build {{ BUILD_ID }}</span>
   </main>
 </template>
 
 <style scoped>
+.build-id {
+  position: fixed; right: 8px; bottom: 4px; margin: 0;
+  font-size: 0.7rem; opacity: 0.4; color: var(--fg); pointer-events: none; user-select: none;
+}
 .game {
   display: flex; flex-direction: column; align-items: center; gap: 0.75rem;
   padding: 0.75rem 2rem 2rem; width: 100%; max-width: 640px; text-align: center;

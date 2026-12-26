@@ -28,6 +28,12 @@ jobs:
         working-directory: hangman-react-native
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the commit count is right
+      # Build number "<commit count>_<short hash>", shown at the bottom of the app (Expo inlines
+      # EXPO_PUBLIC_* variables when Gradle bundles the JavaScript).
+      - run: echo "EXPO_PUBLIC_BUILD_ID=$(git rev-list --count HEAD)_$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+        working-directory: .
       - uses: actions/setup-node@v4
         with:
           node-version: 22
