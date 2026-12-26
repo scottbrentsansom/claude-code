@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR makes an unfinished build pointless.
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -38,7 +43,16 @@ jobs:
       # release APK locally. No Expo account needed. It is signed with the debug
       # keystore, so it installs on a device but is not suitable for the Play Store.
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleRelease --no-daemon
+      # Cache Gradle itself and its dependencies between runs (they are otherwise downloaded
+      # on every fresh runner). Branches and PRs save the cache too, not just master, so a
+      # second run of the same PR is already warm.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
+      # Nearly all of the build time is this step, mostly compiling the native code once per
+      # CPU architecture. Build only arm64-v8a (practically every Android phone), not the default
+      # four, so the APK does not run on x86 emulators or very old 32-bit phones.
+      - run: ./gradlew assembleRelease --no-daemon --build-cache --parallel -PreactNativeArchitectures=arm64-v8a
         working-directory: hangman-react-native/android
       - uses: actions/upload-artifact@v4
         with:
