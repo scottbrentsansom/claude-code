@@ -106,12 +106,7 @@ export function drawFace(ctx: CanvasRenderingContext2D, mood: Mood, skin: string
         brow(x, s, 58, 22)
       })
       openMouth(30, 40)
-      // A sweat drop.
-      ctx.beginPath()
-      ctx.moveTo(CX + 112, EYE_Y - 40)
-      ctx.quadraticCurveTo(CX + 134, EYE_Y - 4, CX + 112, EYE_Y + 8)
-      ctx.quadraticCurveTo(CX + 90, EYE_Y - 4, CX + 112, EYE_Y - 40)
-      ctx.fill()
+      // The sweat is not drawn here: scene.ts drips it in 3D while a round is one guess from lost.
       break
     case 'dead':
       // X eyes and a limp mouth.
