@@ -39,6 +39,7 @@ public class Hangman extends JFrame {
     private static final long FIRST_WORD_WAIT_MS = 3000;
     private static final String DEFINE_ENDPOINT = "https://api.urbandictionary.com/v0/define";
     private static final int MAX_DEFINITION_CHARS = 400;
+    private static final int HINT_CHARS = 160;
     // Each entry lists its definition before its thumbs_up count.
     private static final Pattern DEFINITION_FIELD = Pattern.compile(
         "\"definition\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\".*?\"thumbs_up\"\\s*:\\s*(\\d+)", Pattern.DOTALL);
@@ -49,6 +50,9 @@ public class Hangman extends JFrame {
     private char[] display;
     private Set<Character> guessed;
     private int wrongGuesses;
+    // One hint per round. It costs a body part: using it adds one to `wrongGuesses`.
+    private boolean hintUsed;
+    private boolean hintBusy;
 
     // UI components
     private HangmanCanvas canvas;
@@ -57,6 +61,8 @@ public class Hangman extends JFrame {
     private JLabel guessedLabel;
     private JButton[] letterButtons;
     private JButton newGameButton;
+    private JButton hintButton;
+    private JTextArea hintArea;
     private JToggleButton urbanToggle;
 
     // Urban Dictionary word buffer. `buffer` is shared with background threads (guard it
@@ -103,6 +109,7 @@ public class Hangman extends JFrame {
     private void setGameEnabled(boolean enabled) {
         for (JButton btn : letterButtons) btn.setEnabled(enabled);
         newGameButton.setEnabled(enabled);
+        hintButton.setEnabled(enabled && canHint());
     }
 
     /** The word as a playable lowercase a-z string, or null if it should not be used. */
@@ -221,7 +228,21 @@ public class Hangman extends JFrame {
         info.add(wordLabel);
         info.add(statusLabel);
         info.add(guessedLabel);
-        right.add(info, BorderLayout.NORTH);
+
+        // The hint (a masked definition) wraps over a few lines under the status labels.
+        hintArea = new JTextArea(3, 28);
+        hintArea.setLineWrap(true);
+        hintArea.setWrapStyleWord(true);
+        hintArea.setEditable(false);
+        hintArea.setFocusable(false);
+        hintArea.setOpaque(false);
+        hintArea.setForeground(new Color(200, 200, 225));
+        hintArea.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        JPanel north = new JPanel(new BorderLayout(0, 4));
+        north.setOpaque(false);
+        north.add(info, BorderLayout.NORTH);
+        north.add(hintArea, BorderLayout.SOUTH);
+        right.add(north, BorderLayout.NORTH);
 
         right.add(buildKeyboard(), BorderLayout.CENTER);
 
@@ -241,8 +262,14 @@ public class Hangman extends JFrame {
                 refillWords();
             }
         });
+        hintButton = new JButton("Hint (costs a guess)");
+        styleButton(hintButton, new Color(70, 130, 180));
+        hintButton.setToolTipText("Reveals a letter, or the word's definition when Urban Dictionary is on. "
+            + "Costs one body part; one hint per round.");
+        hintButton.addActionListener(e -> useHint());
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnRow.setOpaque(false);
+        btnRow.add(hintButton);
         btnRow.add(urbanToggle);
         btnRow.add(newGameButton);
         right.add(btnRow, BorderLayout.SOUTH);
@@ -299,6 +326,9 @@ public class Hangman extends JFrame {
         Arrays.fill(display, '_');
         guessed = new HashSet<>();
         wrongGuesses = 0;
+        hintUsed = false;
+        hintBusy = false;
+        hintArea.setText("");
 
         for (JButton btn : letterButtons) {
             btn.setEnabled(true);
@@ -333,6 +363,63 @@ public class Hangman extends JFrame {
         } else if (wrongGuesses >= MAX_WRONG) {
             endGame(false);
         }
+    }
+
+    /** A hint can never lose the round, and the letter fallback can never win it. */
+    private boolean canHint() {
+        return word != null && display != null && !hintUsed && !hintBusy
+            && wrongGuesses < MAX_WRONG - 1 && !isWordSolved();
+    }
+
+    /** Distinct letters of the word the player has not guessed yet. */
+    private java.util.List<Character> hiddenLetters() {
+        java.util.List<Character> out = new ArrayList<>();
+        for (char c : word.toCharArray()) if (!guessed.contains(c) && !out.contains(c)) out.add(c);
+        return out;
+    }
+
+    /**
+     * With Urban Dictionary on, the hint is the word's definition (with the word masked);
+     * otherwise, or if there is no definition, it reveals one random letter.
+     */
+    private void useHint() {
+        if (!canHint()) return;
+        final String current = word;
+        hintBusy = true;
+        hintButton.setEnabled(false);
+        new SwingWorker<String, Void>() {
+            @Override protected String doInBackground() { return urbanOn ? fetchTopDefinition(current) : null; }
+
+            @Override protected void done() {
+                hintBusy = false;
+                if (!current.equals(word) || isWordSolved() || wrongGuesses >= MAX_WRONG) return; // the round moved on
+                String definition = null;
+                try { definition = get(); } catch (Exception e) { /* no definition */ }
+                java.util.List<Character> hidden = hiddenLetters();
+                if (definition != null) {
+                    hintArea.setText("Hint: " + maskWord(capText(definition, HINT_CHARS), current));
+                } else if (hidden.size() >= 2) {
+                    handleGuess(hidden.get(new Random().nextInt(hidden.size())));
+                } else {
+                    hintArea.setText("No hint available for this word.");
+                    refresh();
+                    return; // nothing was given, so nothing is charged
+                }
+                hintUsed = true;
+                wrongGuesses++;
+                refresh();
+            }
+        }.execute();
+    }
+
+    /** Hides every occurrence of the word in the text, so a definition does not give the word away. */
+    static String maskWord(String text, String word) {
+        if (word.isEmpty()) return text;
+        Matcher m = Pattern.compile(Pattern.quote(word), Pattern.CASE_INSENSITIVE).matcher(text);
+        StringBuilder out = new StringBuilder();
+        while (m.find()) m.appendReplacement(out, Matcher.quoteReplacement("\u2022".repeat(m.end() - m.start())));
+        m.appendTail(out);
+        return out.toString();
     }
 
     private void endGame(boolean won) {
@@ -456,11 +543,15 @@ public class Hangman extends JFrame {
 
     /** Drops Urban Dictionary's [link] brackets, collapses whitespace and caps the length. */
     static String cleanDefinition(String raw) {
-        String text = raw.replaceAll("\\[([^\\]]*)\\]", "$1").replaceAll("\\s+", " ").trim();
-        if (text.length() <= MAX_DEFINITION_CHARS) return text;
-        String cut = text.substring(0, MAX_DEFINITION_CHARS);
+        return capText(raw.replaceAll("\\[([^\\]]*)\\]", "$1").replaceAll("\\s+", " ").trim(), MAX_DEFINITION_CHARS);
+    }
+
+    /** Caps the text at `max` characters, cutting at a word boundary and adding an ellipsis. */
+    static String capText(String text, int max) {
+        if (text.length() <= max) return text;
+        String cut = text.substring(0, max);
         int space = cut.lastIndexOf(' ');
-        return cut.substring(0, Math.max(space, MAX_DEFINITION_CHARS / 2)).stripTrailing() + "\u2026";
+        return cut.substring(0, Math.max(space, max / 2)).stripTrailing() + "\u2026";
     }
 
     private static String unescapeJson(String s) {
@@ -503,6 +594,7 @@ public class Hangman extends JFrame {
         }
         canvas.setStage(wrongGuesses);
         canvas.repaint();
+        hintButton.setEnabled(canHint());
     }
 
     private boolean isWordSolved() {

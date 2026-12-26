@@ -2,7 +2,7 @@ import './style.css'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
-import { definitionFor } from './definition'
+import { definitionFor, hintFrom } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 import { GallowsScene } from './scene'
 import { applyTheme, isDefaultTheme, loadTheme, palette, DEFAULT_THEME, type Theme } from './theme'
@@ -32,6 +32,8 @@ const els = {
   pickFg: $<HTMLInputElement>('pick-fg'),
   reset: $<HTMLButtonElement>('reset'),
   urban: $<HTMLButtonElement>('urban'),
+  hint: $('hint'),
+  hintBtn: $<HTMLButtonElement>('hint-btn'),
 }
 
 // ---- theme ----------------------------------------------------------------
@@ -78,15 +80,27 @@ let guessed = new Set<string>()
 let wins = 0
 let losses = 0
 
-const wrongCount = () => [...guessed].filter((l) => !word.includes(l)).length
+// One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+let hintCost = 0
+let hintText: string | null = null
+let hintBusy = false
+
+const wrongCount = () => [...guessed].filter((l) => !word.includes(l)).length + hintCost
 const isLoading = () => word === ''
 const isWon = () => !isLoading() && [...word].every((l) => guessed.has(l))
 const isLost = () => wrongCount() >= MAX_WRONG
 const isOver = () => isWon() || isLost()
+// Distinct letters of the word the player has not guessed yet.
+const hiddenLetters = () => [...new Set(word)].filter((l) => !guessed.has(l))
+// A hint can never lose the round, and the letter fallback can never win it.
+const canHint = () => !isLoading() && !isOver() && hintCost === 0 && !hintBusy && wrongCount() < MAX_WRONG - 1
 
 function newGame(): void {
   word = supply.take(word)
   guessed = new Set()
+  hintCost = 0
+  hintText = null
+  hintBusy = false
   if (urbanOn) void definitionFor(word) // warm the cache so the overlay can show it at once
   render()
 }
@@ -105,6 +119,35 @@ function guess(letter: string): void {
   }
   render()
 }
+
+// With Urban Dictionary on, the hint is the word's definition (with the word masked);
+// otherwise, or if there is no definition, it reveals one random letter.
+async function hint(): Promise<void> {
+  els.hintBtn.blur() // so Enter still starts the next round instead of pressing this button again
+  if (!canHint()) return
+  const current = word
+  hintBusy = true
+  render()
+  const entry = urbanOn ? await definitionFor(current) : null
+  if (word !== current || isOver()) return // the round ended while we waited
+  hintBusy = false
+  const letters = hiddenLetters()
+  if (entry) {
+    hintText = hintFrom(entry, current)
+  } else if (letters.length >= 2) {
+    const pick = letters[Math.floor(Math.random() * letters.length)]
+    if (pick === undefined) return
+    guessed = new Set(guessed).add(pick)
+  } else {
+    hintText = 'No hint available for this word.'
+    render()
+    return // nothing was given, so nothing is charged
+  }
+  hintCost = 1
+  playTink()
+  render()
+}
+els.hintBtn.addEventListener('click', () => void hint())
 
 // ---- rendering ------------------------------------------------------------
 
@@ -185,6 +228,11 @@ function render(): void {
     button.classList.toggle('correct', used && word.includes(letter))
     button.classList.toggle('wrong', used && !word.includes(letter))
   }
+
+  els.hint.hidden = hintText === null
+  els.hint.textContent = hintText === null ? '' : `Hint: ${hintText}`
+  els.hintBtn.disabled = !canHint()
+  els.hintBtn.textContent = hintBusy ? 'Looking…' : 'Hint (costs a guess)'
 
   showOverlay(won, lost)
 

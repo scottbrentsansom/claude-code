@@ -5,7 +5,7 @@ import ColorPickers from './components/ColorPickers.vue'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
-import { definitionFor, type Definition } from './definition'
+import { definitionFor, hintFrom, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -30,18 +30,33 @@ const guessed = ref(new Set<string>())
 const wins = ref(0)
 const losses = ref(0)
 
+// One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+const hintCost = ref(0)
+const hintText = ref<string | null>(null)
+const hintBusy = ref(false)
+
 const wrongCount = computed(
-  () => [...guessed.value].filter((l) => !word.value.includes(l)).length
+  () => [...guessed.value].filter((l) => !word.value.includes(l)).length + hintCost.value
 )
 const isWon = computed(() => !loading.value && [...word.value].every((l) => guessed.value.has(l)))
 const isLost = computed(() => wrongCount.value >= MAX_WRONG)
 const isOver = computed(() => isWon.value || isLost.value)
+
+// Distinct letters of the word the player has not guessed yet.
+const hiddenLetters = computed(() => [...new Set(word.value)].filter((l) => !guessed.value.has(l)))
+// A hint can never lose the round, and the letter fallback can never win it.
+const canHint = computed(
+  () => !loading.value && !isOver.value && hintCost.value === 0 && !hintBusy.value && wrongCount.value < MAX_WRONG - 1
+)
 
 type LetterState = '' | 'correct' | 'wrong'
 
 function newGame(): void {
   word.value = supply.take(word.value)
   guessed.value = new Set()
+  hintCost.value = 0
+  hintText.value = null
+  hintBusy.value = false
   if (urbanOn.value) void definitionFor(word.value) // warm the cache so the overlay can show it at once
 }
 
@@ -66,6 +81,32 @@ function guess(letter: string): void {
     losses.value++
     playSadTrombone()
   }
+}
+
+// With Urban Dictionary on, the hint is the word's definition (with the word masked);
+// otherwise, or if there is no definition, it reveals one random letter.
+async function hint(e: MouseEvent): Promise<void> {
+  // Drop focus so Enter still starts the next round instead of pressing this button again.
+  if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur()
+  if (!canHint.value) return
+  const current = word.value
+  hintBusy.value = true
+  const entry = urbanOn.value ? await definitionFor(current) : null
+  if (word.value !== current || isOver.value) return // the round ended while we waited
+  hintBusy.value = false
+  if (entry) {
+    hintText.value = hintFrom(entry, current)
+  } else if (hiddenLetters.value.length >= 2) {
+    const letters = hiddenLetters.value
+    const pick = letters[Math.floor(Math.random() * letters.length)]
+    if (pick === undefined) return
+    guessed.value = new Set(guessed.value).add(pick)
+  } else {
+    hintText.value = 'No hint available for this word.'
+    return // nothing was given, so nothing is charged
+  }
+  hintCost.value = 1
+  playTink()
 }
 
 function letterState(letter: string): LetterState {
@@ -114,6 +155,8 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       </span>
     </div>
 
+    <p v-if="hintText" class="hint">Hint: {{ hintText }}</p>
+
     <div class="keyboard">
       <button
         v-for="letter in ALPHABET"
@@ -129,6 +172,16 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
 
     <ColorPickers />
 
+    <div class="extras">
+    <button
+      type="button"
+      class="hint-btn"
+      :disabled="!canHint"
+      title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+      @click="hint"
+    >
+      {{ hintBusy ? 'Looking…' : 'Hint (costs a guess)' }}
+    </button>
     <button
       type="button"
       class="urban-toggle"
@@ -138,6 +191,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     >
       Urban Dictionary (unmoderated): {{ urbanOn ? 'On' : 'Off' }}
     </button>
+    </div>
 
     <div v-if="isOver" class="overlay" role="dialog" aria-modal="true" aria-label="Round over">
       <div class="card">
@@ -205,11 +259,14 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
   background: var(--fg); color: var(--bg); font-weight: 600; cursor: pointer;
 }
 .play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
-.urban-toggle {
+.extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; max-width: 100%; }
+.hint { margin: 0; max-width: 100%; font-size: 0.9rem; line-height: 1.35; opacity: 0.85; }
+.hint-btn, .urban-toggle {
   padding: 0.3rem 0.8rem; font-size: 0.9rem; cursor: pointer; max-width: 100%;
   border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
 }
-.urban-toggle:hover { background: var(--fg); color: var(--bg); }
+.hint-btn:hover:not(:disabled), .urban-toggle:hover { background: var(--fg); color: var(--bg); }
+.hint-btn:disabled { opacity: 0.5; cursor: default; }
 .urban-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
 .urban-toggle[aria-pressed='true']:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard {
