@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 The repo holds five independent versions of Hangman:
 
-- `hangman/` — Java Swing desktop version
+- `hangman-java/` — Java Swing desktop version
 - `hangman-vuejs/` — Vue 3 + Vite + TypeScript browser version ("VueHangman"), deployed to GitHub Pages at `/vue/`
 - `hangman-react/` — React 19 + Vite + TypeScript port of the Vue version, deployed at `/react/` on the same Pages site
 - `threejs/` — Vite + TypeScript + three.js version ("ThreeHangman") with a 3D gallows you can drag to rotate, deployed at `/threejs/` on the same Pages site
@@ -14,22 +14,22 @@ They share no code. The word bank and the 6-wrong-guess limit are duplicated, so
 
 Urban Dictionary is **opt-in** in every version: it starts off, and a button below the colour pickers (`Urban Dictionary (unmoderated): Off/On`; in the Java app a toggle next to New Game) switches it on. While it is off the game uses only the local word bank, shows no definitions and makes no Urban Dictionary requests. The choice is remembered (`localStorage` key `hangman-urban-dictionary` in the web versions via `src/urbanOptIn.ts`, which is an identical copy in `hangman-vuejs`, `hangman-react` and `threejs`; AsyncStorage with the same key in React Native; `java.util.prefs` in Java) and takes effect from the next round. Focus is dropped from the web toggle after a click, and the global `keydown` handlers ignore Enter aimed at a button, so Enter still starts the next round.
 
-When it is on, every version picks its words from Urban Dictionary (`https://api.urbandictionary.com/v0/random`) and falls back to the local word bank when that is slow, offline or returns nothing playable. Urban Dictionary is unmoderated and nothing is filtered for content (deliberately); entries are only kept if they are a single plain-letter word of 4–12 letters, so offensive words can come up. The word-fetching code is duplicated: `src/urbanWord.ts` is an identical copy in `hangman-vuejs`, `hangman-react`, `hangman-react-native` and `threejs` (`WordSupply` keeps a small background-filled buffer so starting a round never waits on the network; it is constructed off and switched with `setEnabled`, and while off it never fetches and only hands out local words), and `hangman/Hangman.java` has its own port; keep the length limits in step in all of them.
+When it is on, every version picks its words from Urban Dictionary (`https://api.urbandictionary.com/v0/random`) and falls back to the local word bank when that is slow, offline or returns nothing playable. Urban Dictionary is unmoderated and nothing is filtered for content (deliberately); entries are only kept if they are a single plain-letter word of 4–12 letters, so offensive words can come up. The word-fetching code is duplicated: `src/urbanWord.ts` is an identical copy in `hangman-vuejs`, `hangman-react`, `hangman-react-native` and `threejs` (`WordSupply` keeps a small background-filled buffer so starting a round never waits on the network; it is constructed off and switched with `setEnabled`, and while off it never fetches and only hands out local words), and `hangman-java/Hangman.java` has its own port; keep the length limits in step in all of them.
 
 At the end of a round every version shows an overlay (a dialog in the Java app, a `Modal` in React Native) with the outcome and the word, plus, when Urban Dictionary is on, its top Urban Dictionary definition, fetched from `https://api.urbandictionary.com/v0/define?term=<word>` and picked by most thumbs up. `src/definition.ts` (an identical copy in the same four TypeScript projects) fetches and cleans it (strips `[link]` brackets, collapses whitespace, caps at 400 characters, only keeps `urbandictionary.com` permalinks) and caches per word; each round warms the cache when it starts so the overlay usually shows the definition at once. Shows "Looking up the definition…", then "No definition found." if the lookup fails or is empty. The three.js overlay deliberately shows no "You lost" text on a loss (just the word). In Java the fetching and parsing are `fetchTopDefinition` / `parseTopDefinition` in `Hangman.java`; keep the 400-character cap in step.
 
 Every version has a **Hint** button (`Hint (costs a guess)`), one use per round. It costs a body part: using it counts as one wrong guess (`hintCost` in the TypeScript versions, an extra `wrongGuesses++` in Java), so with a hint six wrong guesses become five letters plus the hint. It is disabled once five body parts are used (a hint can never lose the round) and cannot be used while a round is loading or over. With Urban Dictionary on, the hint is the word's definition: `hintFrom` in `src/definition.ts` caps it at 160 characters and `maskWord` replaces every occurrence of the word with `•` so it does not give the word away (Java: `maskWord` / `capText`). Otherwise, or if there is no definition, it reveals one random unguessed letter, but only when at least two distinct letters are still hidden (so the fallback can never win the round); if not, it says "No hint available for this word." and charges nothing. Starting a new round resets it. The definition hint is shown in a `.hint` line under the word (floating over the bottom of the 3D scene in `threejs/`, so the page does not grow; a text area under the status labels in Java).
 
-## Java version (`hangman/`)
+## Java version (`hangman-java/`)
 
 ### Commands
 
 ```bash
 # Compile
-javac hangman/Hangman.java
+javac hangman-java/Hangman.java
 
 # Run
-java -cp hangman Hangman
+java -cp hangman-java Hangman
 # (opens a Swing GUI window)
 ```
 
@@ -37,7 +37,7 @@ There is no build tool (Maven/Gradle), test framework, or linter configured.
 
 ### Structure
 
-Single-file Swing GUI in `hangman/Hangman.java`. The `Hangman` class extends `JFrame` and holds both game state and UI; it is event-driven, with no game loop.
+Single-file Swing GUI in `hangman-java/Hangman.java`. The `Hangman` class extends `JFrame` and holds both game state and UI; it is event-driven, with no game loop.
 
 - `main` — creates the window on the Swing event thread (`SwingUtilities.invokeLater`)
 - `WORDS` / `MAX_WRONG` — hardcoded word bank (programming terms) and the 6-wrong-guess limit
