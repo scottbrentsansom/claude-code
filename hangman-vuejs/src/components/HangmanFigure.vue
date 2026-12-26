@@ -1,16 +1,8 @@
 <script setup lang="ts">
-const props = defineProps<{
-  /** Number of wrong guesses so far (a used hint counts as one); one body part is drawn per wrong guess. */
+defineProps<{
+  /** Number of wrong guesses so far; one body part is drawn per wrong guess. */
   wrong: number
-  /** A used hint always takes a limb: the right leg is drawn at once and wrong letters fill in the other parts. */
-  hintLimb?: boolean
 }>()
-
-// Parts in order: head, torso, left arm, right arm, left leg, right leg (the hint's limb).
-const shown = (i: number): boolean => {
-  const letters = props.wrong - (props.hintLimb ? 1 : 0)
-  return i < letters || (props.hintLimb === true && i === 5)
-}
 </script>
 
 <template>
@@ -24,12 +16,12 @@ const shown = (i: number): boolean => {
     </g>
     <!-- body parts, revealed one per wrong guess -->
     <g class="body">
-      <circle v-if="shown(0)" cx="140" cy="70" r="20" />
-      <line v-if="shown(1)" x1="140" y1="90" x2="140" y2="150" />
-      <line v-if="shown(2)" x1="140" y1="105" x2="115" y2="130" />
-      <line v-if="shown(3)" x1="140" y1="105" x2="165" y2="130" />
-      <line v-if="shown(4)" x1="140" y1="150" x2="118" y2="190" />
-      <line v-if="shown(5)" x1="140" y1="150" x2="162" y2="190" />
+      <circle v-if="wrong > 0" cx="140" cy="70" r="20" />
+      <line v-if="wrong > 1" x1="140" y1="90" x2="140" y2="150" />
+      <line v-if="wrong > 2" x1="140" y1="105" x2="115" y2="130" />
+      <line v-if="wrong > 3" x1="140" y1="105" x2="165" y2="130" />
+      <line v-if="wrong > 4" x1="140" y1="150" x2="118" y2="190" />
+      <line v-if="wrong > 5" x1="140" y1="150" x2="162" y2="190" />
     </g>
   </svg>
 </template>

@@ -143,16 +143,11 @@ export class GallowsScene {
     }
   }
 
-  /**
-   * Reveal the first `wrong` body parts and hide the rest. A used hint (`hintLimb`) counts as one of the
-   * wrong guesses but always takes a limb: the right leg (the last part) shows at once and the
-   * wrong letters fill in the other parts in order.
-   */
-  setWrong(wrong: number, hintLimb = false): void {
+  /** Reveal the first `wrong` body parts and hide the rest. */
+  setWrong(wrong: number): void {
     this.wrong = wrong
-    const letters = wrong - (hintLimb ? 1 : 0)
     this.parts.forEach((part, i) => {
-      if (i < letters || (hintLimb && i === this.parts.length - 1)) {
+      if (i < wrong) {
         part.shown = true
       } else {
         part.shown = false

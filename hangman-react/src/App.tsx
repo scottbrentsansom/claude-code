@@ -26,7 +26,7 @@ export default function App() {
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
-  // One hint per round. It costs a limb: `hintCost` counts as a wrong guess and the figure's right leg is drawn.
+  // One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
   const [hintCost, setHintCost] = useState(0)
   const [hintText, setHintText] = useState<string | null>(null)
   const [hintBusy, setHintBusy] = useState(false)
@@ -154,7 +154,7 @@ export default function App() {
       <h1>ReactHangman</h1>
       <p className="score">Wins: {wins} · Losses: {losses}</p>
 
-      <HangmanFigure wrong={wrongCount} hintLimb={hintCost > 0} />
+      <HangmanFigure wrong={wrongCount} />
 
 
       {loading && <p className="loading">Finding a word…</p>}
@@ -191,10 +191,10 @@ export default function App() {
         type="button"
         className="hint-btn"
         disabled={!canHint}
-        title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs a limb (the figure's right leg); one hint per round."
+        title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
         onClick={hint}
       >
-        {hintBusy ? 'Looking…' : 'Hint (costs a limb)'}
+        {hintBusy ? 'Looking…' : 'Hint (costs a guess)'}
       </button>
       <button
         type="button"
