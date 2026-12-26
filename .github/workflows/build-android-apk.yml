@@ -43,28 +43,12 @@ jobs:
       # release APK locally. No Expo account needed. It is signed with the debug
       # keystore, so it installs on a device but is not suitable for the Play Store.
       - run: npx expo prebuild --platform android --no-install
-      # EXPERIMENT: ccache for the native (C++) compile, via CMake's compiler-launcher variables.
-      - uses: hendrikmuhs/ccache-action@v1.2
-        with:
-          key: android-${{ hashFiles('hangman-react-native/package-lock.json') }}
-          max-size: 500M
       # Nearly all of the build time is this step, mostly compiling the native code once per
       # CPU architecture. Build only arm64-v8a (practically every Android phone), not the default
       # four, so the APK does not run on x86 emulators or very old 32-bit phones. (Caching
       # Gradle between runs was tried and saved no time: a warm run took as long as a cold one.)
-      - run: ./gradlew assembleRelease --no-daemon --parallel --profile -PreactNativeArchitectures=arm64-v8a
+      - run: ./gradlew assembleRelease --no-daemon --parallel -PreactNativeArchitectures=arm64-v8a
         working-directory: hangman-react-native/android
-        env:
-          CMAKE_C_COMPILER_LAUNCHER: ccache
-          CMAKE_CXX_COMPILER_LAUNCHER: ccache
-      - run: ccache --show-stats
-        if: always()
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: gradle-profile
-          path: hangman-react-native/android/build/reports/profile
-          if-no-files-found: warn
       - uses: actions/upload-artifact@v4
         with:
           name: hangman-react-native-apk
