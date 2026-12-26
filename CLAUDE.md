@@ -35,6 +35,8 @@ java -cp hangman-java Hangman
 
 There is no build tool (Maven/Gradle), test framework, or linter configured.
 
+`.github/workflows/build-java.yml` compiles it in CI (JDK 17, `javac -Xlint:all`, which only warns), packages a runnable `Hangman.jar` (`java -jar Hangman.jar`) and uploads it as the `hangman-java-jar` artifact. It runs on pushes to `master` and PRs that touch `hangman-java/`, or by hand. CI cannot open the Swing window, so it only proves the code compiles and packages.
+
 ### Structure
 
 Single-file Swing GUI in `hangman-java/Hangman.java`. The `Hangman` class extends `JFrame` and holds both game state and UI; it is event-driven, with no game loop.
