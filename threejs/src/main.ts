@@ -80,7 +80,7 @@ let guessed = new Set<string>()
 let wins = 0
 let losses = 0
 
-// One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+// One hint per round. It costs a limb: `hintCost` counts as a wrong guess and the figure's right leg is drawn.
 let hintCost = 0
 let hintText: string | null = null
 let hintBusy = false
@@ -232,11 +232,11 @@ function render(): void {
   els.hint.hidden = hintText === null
   els.hint.textContent = hintText === null ? '' : `Hint: ${hintText}`
   els.hintBtn.disabled = !canHint()
-  els.hintBtn.textContent = hintBusy ? 'Looking…' : 'Hint (costs a guess)'
+  els.hintBtn.textContent = hintBusy ? 'Looking…' : 'Hint (costs a limb)'
 
   showOverlay(won, lost)
 
-  scene.setWrong(wrong)
+  scene.setWrong(wrong, hintCost > 0)
   scene.setOutcome(won ? 'won' : lost ? 'lost' : 'playing')
 }
 

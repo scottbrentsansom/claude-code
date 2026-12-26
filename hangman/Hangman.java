@@ -50,7 +50,7 @@ public class Hangman extends JFrame {
     private char[] display;
     private Set<Character> guessed;
     private int wrongGuesses;
-    // One hint per round. It costs a body part: using it adds one to `wrongGuesses`.
+    // One hint per round. It costs a limb: using it adds one to `wrongGuesses` and draws the right leg.
     private boolean hintUsed;
     private boolean hintBusy;
 
@@ -262,10 +262,10 @@ public class Hangman extends JFrame {
                 refillWords();
             }
         });
-        hintButton = new JButton("Hint (costs a guess)");
+        hintButton = new JButton("Hint (costs a limb)");
         styleButton(hintButton, new Color(70, 130, 180));
         hintButton.setToolTipText("Reveals a letter, or the word's definition when Urban Dictionary is on. "
-            + "Costs one body part; one hint per round.");
+            + "Costs a limb (the figure's right leg); one hint per round.");
         hintButton.addActionListener(e -> useHint());
         JPanel btnRow = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
         btnRow.setOpaque(false);
@@ -434,7 +434,7 @@ public class Hangman extends JFrame {
             statusLabel.setText("Game over! The word was: " + word);
         }
         wordLabel.setText(formatDisplay());
-        canvas.setStage(wrongGuesses);
+        canvas.setStage(wrongGuesses, hintUsed);
         canvas.repaint();
         // Let the board repaint first, then show the end-of-round dialog.
         SwingUtilities.invokeLater(() -> showRoundOverDialog(won));
@@ -592,7 +592,7 @@ public class Hangman extends JFrame {
             guessed.stream().sorted().forEach(c -> sb.append(Character.toUpperCase(c)).append(' '));
             guessedLabel.setText(sb.toString().trim());
         }
-        canvas.setStage(wrongGuesses);
+        canvas.setStage(wrongGuesses, hintUsed);
         canvas.repaint();
         hintButton.setEnabled(canHint());
     }
@@ -627,12 +627,20 @@ public class Hangman extends JFrame {
 
     static class HangmanCanvas extends JPanel {
         private int stage = 0;
+        private boolean hintLeg = false;
 
         HangmanCanvas() {
             setBackground(new Color(30, 30, 40));
         }
 
-        void setStage(int s) { this.stage = s; }
+        /** `s` wrong guesses so far; a used hint (`hintLeg`) counts as one but always takes the right leg. */
+        void setStage(int s, boolean hintLeg) { this.stage = s; this.hintLeg = hintLeg; }
+
+        /** Parts in order: head, body, left arm, right arm, left leg, right leg (the hint's limb). */
+        private boolean shows(int part) {
+            int letters = stage - (hintLeg ? 1 : 0);
+            return part < letters || (hintLeg && part == 5);
+        }
 
         @Override
         protected void paintComponent(Graphics g) {
@@ -651,33 +659,15 @@ public class Hangman extends JFrame {
             g2.drawLine(50, 20, ox, 20);                // top bar
             g2.drawLine(ox, 20, ox, 50);                // rope
 
-            if (stage < 1) return;
-
             g2.setColor(new Color(220, 180, 140));
 
-            // Head
             int headR = 18;
-            g2.drawOval(ox - headR, 50, headR * 2, headR * 2);
-
-            if (stage < 2) return;
-            // Body
-            g2.drawLine(ox, 50 + headR * 2, ox, 50 + headR * 2 + 50);
-
-            if (stage < 3) return;
-            // Left arm
-            g2.drawLine(ox, 50 + headR * 2 + 15, ox - 25, 50 + headR * 2 + 40);
-
-            if (stage < 4) return;
-            // Right arm
-            g2.drawLine(ox, 50 + headR * 2 + 15, ox + 25, 50 + headR * 2 + 40);
-
-            if (stage < 5) return;
-            // Left leg
-            g2.drawLine(ox, 50 + headR * 2 + 50, ox - 25, 50 + headR * 2 + 80);
-
-            if (stage < 6) return;
-            // Right leg
-            g2.drawLine(ox, 50 + headR * 2 + 50, ox + 25, 50 + headR * 2 + 80);
+            if (shows(0)) g2.drawOval(ox - headR, 50, headR * 2, headR * 2); // head
+            if (shows(1)) g2.drawLine(ox, 50 + headR * 2, ox, 50 + headR * 2 + 50); // body
+            if (shows(2)) g2.drawLine(ox, 50 + headR * 2 + 15, ox - 25, 50 + headR * 2 + 40); // left arm
+            if (shows(3)) g2.drawLine(ox, 50 + headR * 2 + 15, ox + 25, 50 + headR * 2 + 40); // right arm
+            if (shows(4)) g2.drawLine(ox, 50 + headR * 2 + 50, ox - 25, 50 + headR * 2 + 80); // left leg
+            if (shows(5)) g2.drawLine(ox, 50 + headR * 2 + 50, ox + 25, 50 + headR * 2 + 80); // right leg
         }
     }
 

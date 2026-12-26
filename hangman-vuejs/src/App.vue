@@ -30,7 +30,7 @@ const guessed = ref(new Set<string>())
 const wins = ref(0)
 const losses = ref(0)
 
-// One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+// One hint per round. It costs a limb: `hintCost` counts as a wrong guess and the figure's right leg is drawn.
 const hintCost = ref(0)
 const hintText = ref<string | null>(null)
 const hintBusy = ref(false)
@@ -140,7 +140,7 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     <h1>VueHangman</h1>
     <p class="score">Wins: {{ wins }} · Losses: {{ losses }}</p>
 
-    <HangmanFigure :wrong="wrongCount" />
+    <HangmanFigure :wrong="wrongCount" :hint-limb="hintCost > 0" />
 
 
     <p v-if="loading" class="loading">Finding a word…</p>
@@ -177,10 +177,10 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
       type="button"
       class="hint-btn"
       :disabled="!canHint"
-      title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+      title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs a limb (the figure's right leg); one hint per round."
       @click="hint"
     >
-      {{ hintBusy ? 'Looking…' : 'Hint (costs a guess)' }}
+      {{ hintBusy ? 'Looking…' : 'Hint (costs a limb)' }}
     </button>
     <button
       type="button"

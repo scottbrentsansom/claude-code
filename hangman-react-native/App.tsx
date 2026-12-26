@@ -31,7 +31,7 @@ function Game() {
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
-  // One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+  // One hint per round. It costs a limb: `hintCost` counts as a wrong guess and the figure's right leg is drawn.
   const [hintCost, setHintCost] = useState(0)
   const [hintText, setHintText] = useState<string | null>(null)
   const [hintBusy, setHintBusy] = useState(false)
@@ -144,7 +144,7 @@ function Game() {
       <Text style={[styles.title, { color: colors.fg }]}>ReactNativeHangman</Text>
       <Text style={dim}>Wins: {wins} · Losses: {losses}</Text>
 
-      <HangmanFigure wrong={wrongCount} />
+      <HangmanFigure wrong={wrongCount} hintLimb={hintCost > 0} />
 
 
       {loading && <Text style={[dim, styles.loading]}>Finding a word…</Text>}
@@ -211,7 +211,7 @@ function Game() {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ disabled: !canHint }}
-        accessibilityHint="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+        accessibilityHint="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs a limb (the figure's right leg); one hint per round."
         disabled={!canHint}
         onPress={() => void hint()}
         style={[
@@ -220,7 +220,7 @@ function Game() {
           { borderColor: colors.fg, backgroundColor: colors.surface, opacity: canHint ? 1 : 0.5 },
         ]}
       >
-        <Text style={{ color: colors.fg, fontSize: 14 }}>{hintBusy ? 'Looking…' : 'Hint (costs a guess)'}</Text>
+        <Text style={{ color: colors.fg, fontSize: 14 }}>{hintBusy ? 'Looking…' : 'Hint (costs a limb)'}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="switch"
