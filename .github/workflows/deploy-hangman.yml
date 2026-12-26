@@ -6,7 +6,7 @@ on:
     paths:
       - 'hangman-vuejs/**'
       - 'hangman-react/**'
-      - 'threejs/**'
+      - 'hangman-threejs/**'
       - 'site/**'
       - '.github/workflows/deploy-hangman.yml'
   workflow_dispatch:
@@ -36,20 +36,20 @@ jobs:
           cache-dependency-path: |
             hangman-vuejs/package-lock.json
             hangman-react/package-lock.json
-            threejs/package-lock.json
+            hangman-threejs/package-lock.json
       - run: npm ci && npm run build
         working-directory: hangman-vuejs
       - run: npm ci && npm run build
         working-directory: hangman-react
       - run: npm ci && npm run build
-        working-directory: threejs
+        working-directory: hangman-threejs
       # Assemble the site: index page at the root, Vue at /vue/, React at /react/, three.js at /threejs/.
       - run: |
           mkdir -p _site
           cp site/index.html _site/
           cp -r hangman-vuejs/dist _site/vue
           cp -r hangman-react/dist _site/react
-          cp -r threejs/dist _site/threejs
+          cp -r hangman-threejs/dist _site/threejs
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
