@@ -15,6 +15,11 @@ on:
 permissions:
   contents: read
 
+# A newer push to the same branch or PR makes an unfinished build pointless.
+concurrency:
+  group: build-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   apk:
     runs-on: ubuntu-latest
@@ -38,7 +43,13 @@ jobs:
       # release APK locally. No Expo account needed. It is signed with the debug
       # keystore, so it installs on a device but is not suitable for the Play Store.
       - run: npx expo prebuild --platform android --no-install
-      - run: ./gradlew assembleRelease --no-daemon
+      # Nearly all of the build time is this step, mostly compiling the native code once per
+      # CPU architecture. Build only arm64-v8a (practically every Android phone), not the default
+      # four, so the APK does not run on x86 emulators or very old 32-bit phones. Release lint
+      # (lintVital, plus the per-module lint models it needs) is skipped: this is a debug-signed
+      # test APK, and lint only adds time. (Caching Gradle between runs and ccache for the native
+      # compile were both tried and saved nothing.)
+      - run: ./gradlew assembleRelease --no-daemon --parallel -x lintVitalRelease -x lintVitalReportRelease -x lintVitalAnalyzeRelease -PreactNativeArchitectures=arm64-v8a
         working-directory: hangman-react-native/android
       - uses: actions/upload-artifact@v4
         with:

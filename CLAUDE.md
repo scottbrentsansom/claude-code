@@ -106,7 +106,7 @@ Expo app ported from the React version. Run from `hangman-react-native/`: `npm i
 - `src/components/HangmanFigure.tsx` — SVG gallows via `react-native-svg`
 - `src/feedback.ts` — haptics replace the web versions' Web Audio sounds
 - `src/words.ts` — copy of the web word bank; keep it in step
-- `.github/workflows/build-android-apk.yml` builds a release APK in CI (`expo prebuild` then Gradle, debug-signed) and uploads it as the `hangman-react-native-apk` artifact on the workflow run; no Expo account needed. `eas.json` is for cloud builds with `eas build`
+- `.github/workflows/build-android-apk.yml` builds a release APK in CI (`expo prebuild` then Gradle, debug-signed) and uploads it as the `hangman-react-native-apk` artifact on the workflow run; no Expo account needed. Nearly all of its time is the Gradle step, so it builds only the `arm64-v8a` architecture (`-PreactNativeArchitectures=arm64-v8a`: the APK won't run on x86 emulators or old 32-bit phones; drop the flag for all four). Release lint (`lintVitalRelease` and its report/analyze tasks) is skipped with `-x`. Caching Gradle between runs (`gradle/actions/setup-gradle`) and ccache for the native compile were tried and saved nothing, so neither is used. `eas.json` is for cloud builds with `eas build`
 
 ## Three.js version (`threejs/`)
 
