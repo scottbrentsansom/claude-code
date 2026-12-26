@@ -5,6 +5,17 @@ import { drawFace, moodForWrong, FACE_WIDTH, FACE_HEIGHT, type Mood } from './fa
 
 export type Outcome = 'playing' | 'won' | 'lost'
 
+interface SweatDrop {
+  mesh: THREE.Mesh
+  material: THREE.MeshStandardMaterial
+  /** Which temple it drips from: 1 or -1. */
+  side: 1 | -1
+  /** Seconds into its cycle; negative until its turn to start. */
+  age: number
+  /** How far into the cycle this drop starts, so the drops are evenly spaced. */
+  stagger: number
+}
+
 interface Part {
   object: THREE.Object3D
   /** 'pop' scales the whole object up; 'grow' draws a bar outwards from its pivot. */
@@ -23,6 +34,20 @@ interface Part {
 const POP_SECONDS = 0.4
 const GROW_SECONDS = 0.45
 const Y_AXIS = new THREE.Vector3(0, 1, 0)
+
+// The head's size and position inside the figure group, used to place the sweat drops on it.
+const HEAD_Y = -0.45
+const HEAD_RADIUS = 0.42
+
+// One sweat drop's life: it swells on the temple, slides down the cheek, then falls and fades.
+const SWEAT_COLOR = 0x7cc4ff
+const SWEAT_GROW = 0.5
+const SWEAT_SLIDE = 0.4
+const SWEAT_FALL = 0.75
+const SWEAT_CYCLE = SWEAT_GROW + SWEAT_SLIDE + SWEAT_FALL
+const SWEAT_DROPS = 4
+const SWEAT_SIZE = 0.055
+const SWEAT_GRAVITY = 2.5
 const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Overshoots slightly past 1 before settling, so new body parts "pop" in.
@@ -39,6 +64,18 @@ function easeOutCubic(t: number): number {
 
 function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
+}
+
+/** A teardrop, round at the bottom with its point up: about 1 unit wide and 2.6 tall. */
+function dropGeometry(): THREE.LatheGeometry {
+  const profile: THREE.Vector2[] = []
+  const steps = 12
+  for (let i = 0; i <= steps; i++) {
+    const a = -Math.PI / 2 + (i / steps) * (Math.PI / 2 + 0.35)
+    profile.push(new THREE.Vector2(Math.max(Math.cos(a), 0), Math.sin(a)))
+  }
+  profile.push(new THREE.Vector2(0, 2.6))
+  return new THREE.LatheGeometry(profile, 16)
 }
 
 /**
@@ -90,6 +127,11 @@ export class GallowsScene {
   private readonly gallowsParts: Part[] = []
   /** The six figure parts, one revealed per wrong guess. */
   private readonly parts: Part[] = []
+  /** Sweat drops that drip from the head while the round is one wrong guess from lost. */
+  private readonly sweat: SweatDrop[] = []
+  private sweating = false
+  /** True when the player prefers reduced motion: the drops sit still instead of dripping. */
+  private sweatStill = false
 
   private readonly gallowsMaterial = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05 })
   private readonly bodyMaterial = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.1 })
@@ -134,6 +176,7 @@ export class GallowsScene {
 
     this.buildGallows()
     this.buildFigure()
+    this.buildSweat()
     this.scene.add(this.gallows)
     this.setColors(this.palette)
     this.drawGallows()
@@ -191,6 +234,25 @@ export class GallowsScene {
     }
   }
 
+  private buildSweat(): void {
+    const geometry = dropGeometry()
+    for (let i = 0; i < SWEAT_DROPS; i++) {
+      const material = new THREE.MeshStandardMaterial({
+        color: SWEAT_COLOR,
+        roughness: 0.15,
+        metalness: 0,
+        emissive: 0x1d5f9a,
+        emissiveIntensity: 0.6,
+        transparent: true,
+      })
+      const mesh = new THREE.Mesh(geometry, material)
+      mesh.visible = false
+      this.figure.add(mesh)
+      // Alternate temples, evenly spaced through the cycle.
+      this.sweat.push({ mesh, material, side: i % 2 === 0 ? 1 : -1, age: 0, stagger: (i * SWEAT_CYCLE) / SWEAT_DROPS })
+    }
+  }
+
   /** Draw the first `wrong` body parts and hide the rest. */
   setWrong(wrong: number): void {
     // Back to no wrong guesses means a new round: draw the gallows again.
@@ -206,6 +268,7 @@ export class GallowsScene {
         part.object.visible = false
       }
     })
+    this.updateSweating()
     this.applyBodyColor() // the face gets more worried with each wrong guess
   }
 
@@ -216,7 +279,69 @@ export class GallowsScene {
     // Leaving a finished round for a new one: draw the gallows again.
     if (outcome === 'playing' && this.outcome !== 'playing') this.drawGallows()
     this.outcome = outcome
+    this.updateSweating()
     this.applyBodyColor()
+  }
+
+  /** The head sweats while a round is in progress and one more wrong guess would lose it. */
+  private updateSweating(): void {
+    const sweating = this.outcome === 'playing' && this.parts.length > 0 && this.wrong === this.parts.length - 1
+    if (sweating === this.sweating) return
+    this.sweating = sweating
+    this.sweatStill = sweating && reducedMotion()
+    for (const drop of this.sweat) {
+      // Wait a moment so the drips begin once the last body part has been drawn.
+      drop.age = -(drop.stagger + 0.5)
+      if (!sweating) drop.mesh.visible = false
+    }
+  }
+
+  /** Move every drop along its life: swell on the temple, slide down the cheek, fall and fade. */
+  private updateSweat(dt: number): void {
+    const x0 = 0.3 // how far out on the cheek the drops run
+    const surfaceZ = (y: number): number =>
+      Math.sqrt(Math.max(HEAD_RADIUS * HEAD_RADIUS - x0 * x0 - (y - HEAD_Y) ** 2, 0))
+    const yTop = HEAD_Y + 0.17
+    const yBottom = HEAD_Y - Math.sqrt(HEAD_RADIUS * HEAD_RADIUS - x0 * x0) * 0.97
+    const slideSpeed = (2 * (yTop - yBottom)) / SWEAT_SLIDE // speed at the end of the slide
+
+    this.sweat.forEach((drop, i) => {
+      if (this.sweatStill) {
+        // Reduced motion: one still drop per temple.
+        drop.age = SWEAT_GROW
+        drop.mesh.visible = i < 2
+      } else {
+        drop.age += dt
+        drop.mesh.visible = drop.age >= 0
+      }
+      if (!drop.mesh.visible) return
+
+      const cycle = drop.age % SWEAT_CYCLE
+      const x = x0 * drop.side
+      let y = yTop
+      let z = surfaceZ(yTop)
+      let scale = 1
+      let opacity = 1
+      if (cycle < SWEAT_GROW) {
+        scale = easeOutCubic(cycle / SWEAT_GROW)
+      } else if (cycle < SWEAT_GROW + SWEAT_SLIDE) {
+        const s = (cycle - SWEAT_GROW) / SWEAT_SLIDE
+        y = yTop + (yBottom - yTop) * s * s // speeds up as it runs down
+        z = surfaceZ(y)
+      } else {
+        const tau = cycle - SWEAT_GROW - SWEAT_SLIDE
+        const f = tau / SWEAT_FALL
+        y = yBottom - slideSpeed * tau - 0.5 * SWEAT_GRAVITY * tau * tau
+        z = surfaceZ(yBottom) + 0.2 * f // drifts towards the camera, clear of the arms
+        opacity = 1 - easeInOut(Math.min(Math.max((f - 0.6) / 0.4, 0), 1))
+      }
+      // Sit just off the head while it is on the head.
+      const onHead = cycle < SWEAT_GROW + SWEAT_SLIDE
+      const lift = onHead ? 0.015 / HEAD_RADIUS : 0
+      drop.mesh.position.set(x + x * lift, y + (y - HEAD_Y) * lift, z + z * lift)
+      drop.mesh.scale.setScalar(Math.max(SWEAT_SIZE * scale, 0.0001))
+      drop.material.opacity = opacity
+    })
   }
 
   /** Start (or restart) drawing the gallows from nothing. */
@@ -320,6 +445,8 @@ export class GallowsScene {
     const swingTarget = this.outcome === 'lost' ? 0.22 : 0
     this.swing += (swingTarget - this.swing) * Math.min(dt * 3, 1)
     this.figure.rotation.z = Math.sin(t * 2.4) * this.swing
+
+    if (this.sweating) this.updateSweat(dt)
 
     this.controls.update()
     this.renderer.render(this.scene, this.camera)
