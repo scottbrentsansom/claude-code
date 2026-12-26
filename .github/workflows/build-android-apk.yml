@@ -45,9 +45,11 @@ jobs:
       - run: npx expo prebuild --platform android --no-install
       # Nearly all of the build time is this step, mostly compiling the native code once per
       # CPU architecture. Build only arm64-v8a (practically every Android phone), not the default
-      # four, so the APK does not run on x86 emulators or very old 32-bit phones. (Caching
-      # Gradle between runs was tried and saved no time: a warm run took as long as a cold one.)
-      - run: ./gradlew assembleRelease --no-daemon --parallel -PreactNativeArchitectures=arm64-v8a
+      # four, so the APK does not run on x86 emulators or very old 32-bit phones. Release lint
+      # (lintVital, plus the per-module lint models it needs) is skipped: this is a debug-signed
+      # test APK, and lint only adds time. (Caching Gradle between runs and ccache for the native
+      # compile were both tried and saved nothing.)
+      - run: ./gradlew assembleRelease --no-daemon --parallel -x lintVitalAnalyzeRelease -PreactNativeArchitectures=arm64-v8a
         working-directory: hangman-react-native/android
       - uses: actions/upload-artifact@v4
         with:
