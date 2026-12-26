@@ -10,6 +10,7 @@ import { WordSupply } from './src/urbanWord'
 import { definitionFor, hintFrom, type Definition } from './src/definition'
 import { tink, buzz, hooray, sadTrombone } from './src/feedback'
 import { BUILD_ID } from './src/build'
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -135,8 +136,11 @@ function Game() {
   }
 
   const dim = { color: colors.fg, opacity: 0.8 }
+  // Android draws behind the system navigation bar, so lift the build number above it.
+  const insets = useSafeAreaInsets()
 
   return (
+    <View style={{ flex: 1, backgroundColor: colors.bg }}>
     <ScrollView
       style={{ backgroundColor: colors.bg }}
       contentContainerStyle={styles.game}
@@ -278,8 +282,12 @@ function Game() {
           </View>
         </View>
       </Modal>
-      <Text style={[styles.buildId, { color: colors.fg }]}>build {BUILD_ID}</Text>
     </ScrollView>
+    {/* Pinned to the bottom-right corner so it shows without scrolling, like the web versions. */}
+    <Text pointerEvents="none" style={[styles.buildId, { color: colors.fg, bottom: insets.bottom + 6 }]}>
+      build {BUILD_ID}
+    </Text>
+    </View>
   )
 }
 
@@ -291,16 +299,18 @@ function luminance(hex: string): number {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <Game />
-    </ThemeProvider>
+    <SafeAreaProvider>
+      <ThemeProvider>
+        <Game />
+      </ThemeProvider>
+    </SafeAreaProvider>
   )
 }
 
 const KEY = 38
 const styles = StyleSheet.create({
   game: { alignItems: 'center', gap: 12, paddingTop: 64, paddingBottom: 40, paddingHorizontal: 16 },
-  buildId: { fontSize: 11, opacity: 0.4, marginTop: 8 },
+  buildId: { position: 'absolute', right: 10, fontSize: 12, opacity: 0.6 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: 1.6 },
   loading: { marginVertical: 8, height: 42, lineHeight: 42 },
   // Up to 12 letters always fit on one line: the slots shrink to the width available
