@@ -7,12 +7,23 @@ export type Outcome = 'playing' | 'won' | 'lost'
 
 interface Part {
   object: THREE.Object3D
-  /** 0 = hidden, 1 = fully popped in. */
+  /** 'pop' scales the whole object up; 'grow' draws a bar outwards from its pivot. */
+  kind: 'pop' | 'grow'
+  /** How long the reveal takes. */
+  seconds: number
+  /** How long to wait after a (re)start before the reveal begins. */
+  startDelay: number
+  /** Seconds still to wait before the reveal begins. */
+  wait: number
+  /** 0 = hidden, 1 = fully drawn. */
   progress: number
   shown: boolean
 }
 
 const POP_SECONDS = 0.4
+const GROW_SECONDS = 0.45
+const Y_AXIS = new THREE.Vector3(0, 1, 0)
+const reducedMotion = (): boolean => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
 // Overshoots slightly past 1 before settling, so new body parts "pop" in.
 function easeOutBack(t: number): number {
@@ -21,23 +32,49 @@ function easeOutBack(t: number): number {
   return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2)
 }
 
+// Fast at the start and gentle at the end, like a pen stroke settling.
+function easeOutCubic(t: number): number {
+  return 1 - Math.pow(1 - t, 3)
+}
+
 function easeInOut(t: number): number {
   return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2
 }
 
-/** A capsule between two points, used for the body's limbs and the torso. */
-function limb(from: THREE.Vector3, to: THREE.Vector3, radius: number, material: THREE.Material): THREE.Mesh {
+/**
+ * A bar from one point to another, built so it can be "drawn": the returned pivot
+ * sits at `from` and points at `to`, and scaling its y from 0 to 1 grows the bar
+ * from `from` out to `to`.
+ */
+function growBar(
+  from: THREE.Vector3,
+  to: THREE.Vector3,
+  geometry: (length: number) => THREE.BufferGeometry,
+  material: THREE.Material,
+): THREE.Group {
   const dir = to.clone().sub(from)
   const length = dir.length()
-  const mesh = new THREE.Mesh(new THREE.CapsuleGeometry(radius, Math.max(length - 2 * radius, 0.01), 6, 14), material)
-  mesh.position.copy(from).add(to).multiplyScalar(0.5)
-  mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize())
-  return mesh
+  const pivot = new THREE.Group()
+  pivot.position.copy(from)
+  pivot.quaternion.setFromUnitVectors(Y_AXIS, dir.normalize())
+  const mesh = new THREE.Mesh(geometry(length), material)
+  mesh.position.y = length / 2
+  pivot.add(mesh)
+  return pivot
 }
 
+/** A rounded bar, used for the body's limbs and the torso, the brace and the rope. */
+const capsule = (radius: number) => (length: number) =>
+  new THREE.CapsuleGeometry(radius, Math.max(length - 2 * radius, 0.01), 6, 14)
+
+/** A square-ended bar, used for the base, post and beam. */
+const plank = (thickness: number, depth: number) => (length: number) =>
+  new THREE.BoxGeometry(thickness, length, depth)
+
 /**
- * The 3D gallows and hanged figure. The figure is built from six parts (head,
- * torso, two arms, two legs) revealed one per wrong guess. Drag to orbit.
+ * The 3D gallows and hanged figure. The gallows is drawn piece by piece at the
+ * start of each round, and the figure is built from six parts (head, torso, two
+ * arms, two legs), each drawn as it is earned by a wrong guess. Drag to orbit.
  */
 export class GallowsScene {
   private readonly renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
@@ -49,6 +86,9 @@ export class GallowsScene {
   private readonly gallows = new THREE.Group()
   /** Pivots at the bottom of the rope so the whole figure can swing. */
   private readonly figure = new THREE.Group()
+  /** The gallows pieces, drawn in order at the start of every round. */
+  private readonly gallowsParts: Part[] = []
+  /** The six figure parts, one revealed per wrong guess. */
   private readonly parts: Part[] = []
 
   private readonly gallowsMaterial = new THREE.MeshStandardMaterial({ roughness: 0.7, metalness: 0.05 })
@@ -96,6 +136,7 @@ export class GallowsScene {
     this.buildFigure()
     this.scene.add(this.gallows)
     this.setColors(this.palette)
+    this.drawGallows()
 
     new ResizeObserver(() => this.resize()).observe(container)
     this.resize()
@@ -104,16 +145,21 @@ export class GallowsScene {
 
   private buildGallows(): void {
     const m = this.gallowsMaterial
-    const box = (w: number, h: number, d: number, x: number, y: number, z = 0) => {
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m)
-      mesh.position.set(x, y, z)
-      this.gallows.add(mesh)
+    const v = (x: number, y: number) => new THREE.Vector3(x, y, 0)
+    // Each piece starts where the one before it ends, so the gallows is drawn as
+    // one continuous build: base, post, brace, beam, then the rope.
+    const pieces: [THREE.Group, number, number][] = [
+      [growBar(v(-2.1, 0.125), v(2.1, 0.125), plank(0.25, 2.4), m), 0, 0.4], // base
+      [growBar(v(-1.4, 0), v(-1.4, 5), plank(0.28, 0.28), m), 0.3, 0.45], // post
+      [growBar(v(-1.4, 3.7), v(-0.3, 4.9), capsule(0.09), m), 0.65, 0.3], // brace
+      [growBar(v(-1.4, 5), v(1.2, 5), plank(0.28, 0.28), m), 0.6, 0.4], // beam
+      [growBar(v(0.9, 4.9), v(0.9, 4.2), capsule(0.04), m), 0.95, 0.25], // rope
+    ]
+    for (const [object, startDelay, seconds] of pieces) {
+      object.visible = false
+      this.gallows.add(object)
+      this.gallowsParts.push({ object, kind: 'grow', seconds, startDelay, wait: 0, progress: 0, shown: true })
     }
-    box(4.2, 0.25, 2.4, 0, 0.125) // base
-    box(0.28, 5, 0.28, -1.4, 2.5) // post
-    box(2.6, 0.28, 0.28, -0.1, 5.0) // beam
-    this.gallows.add(limb(new THREE.Vector3(-1.4, 3.7, 0), new THREE.Vector3(-0.3, 4.9, 0), 0.09, m)) // brace
-    this.gallows.add(limb(new THREE.Vector3(0.9, 4.9, 0), new THREE.Vector3(0.9, 4.2, 0), 0.04, m)) // rope
     this.gallows.add(this.figure)
     this.figure.position.set(0.9, 4.2, 0)
   }
@@ -128,27 +174,32 @@ export class GallowsScene {
     const head = new THREE.Mesh(new THREE.SphereGeometry(0.42, 48, 32), this.headMaterial)
     head.position.set(0, -0.45, 0)
 
-    const objects = [
-      head,
-      limb(v(0, -0.9), v(0, -2.5), 0.15, m), // torso
-      limb(v(0, -1.2), v(-0.85, -2.0), 0.09, m), // left arm
-      limb(v(0, -1.2), v(0.85, -2.0), 0.09, m), // right arm
-      limb(v(0, -2.5), v(-0.55, -3.6), 0.1, m), // left leg
-      limb(v(0, -2.5), v(0.55, -3.6), 0.1, m), // right leg
+    // The head pops in; every other part is drawn outwards from the joint it hangs from.
+    const objects: [THREE.Object3D, 'pop' | 'grow'][] = [
+      [head, 'pop'],
+      [growBar(v(0, -0.9), v(0, -2.5), capsule(0.15), m), 'grow'], // torso
+      [growBar(v(0, -1.2), v(-0.85, -2.0), capsule(0.09), m), 'grow'], // left arm
+      [growBar(v(0, -1.2), v(0.85, -2.0), capsule(0.09), m), 'grow'], // right arm
+      [growBar(v(0, -2.5), v(-0.55, -3.6), capsule(0.1), m), 'grow'], // left leg
+      [growBar(v(0, -2.5), v(0.55, -3.6), capsule(0.1), m), 'grow'], // right leg
     ]
-    for (const object of objects) {
+    for (const [object, kind] of objects) {
       object.visible = false
       this.figure.add(object)
-      this.parts.push({ object, progress: 0, shown: false })
+      const seconds = kind === 'pop' ? POP_SECONDS : GROW_SECONDS
+      this.parts.push({ object, kind, seconds, startDelay: 0, wait: 0, progress: 0, shown: false })
     }
   }
 
-  /** Reveal the first `wrong` body parts and hide the rest. */
+  /** Draw the first `wrong` body parts and hide the rest. */
   setWrong(wrong: number): void {
+    // Back to no wrong guesses means a new round: draw the gallows again.
+    if (wrong === 0 && this.wrong > 0) this.drawGallows()
     this.wrong = wrong
     this.parts.forEach((part, i) => {
       if (i < wrong) {
-        part.shown = true
+        // A new part waits for the gallows to finish, so it never hangs from thin air.
+        if (!part.shown) this.reveal(part, this.gallowsRemaining())
       } else {
         part.shown = false
         part.progress = 0
@@ -162,8 +213,39 @@ export class GallowsScene {
   setOutcome(outcome: Outcome): void {
     if (outcome === 'won' && this.outcome !== 'won') this.spinSeconds = 0
     if (outcome === 'playing') this.spinSeconds = Infinity
+    // Leaving a finished round for a new one: draw the gallows again.
+    if (outcome === 'playing' && this.outcome !== 'playing') this.drawGallows()
     this.outcome = outcome
     this.applyBodyColor()
+  }
+
+  /** Start (or restart) drawing the gallows from nothing. */
+  private drawGallows(): void {
+    for (const part of this.gallowsParts) this.reveal(part, part.startDelay)
+  }
+
+  /** Seconds until the last gallows piece has finished drawing. */
+  private gallowsRemaining(): number {
+    let remaining = 0
+    for (const part of this.gallowsParts) {
+      remaining = Math.max(remaining, part.wait + (1 - part.progress) * part.seconds)
+    }
+    return remaining
+  }
+
+  /** Begin drawing a part after `delay` seconds; people who prefer less motion see it at once. */
+  private reveal(part: Part, delay: number): void {
+    part.shown = true
+    if (reducedMotion()) {
+      part.wait = 0
+      part.progress = 1
+      part.object.visible = true
+      part.object.scale.setScalar(1)
+      return
+    }
+    part.wait = delay
+    part.progress = 0
+    part.object.visible = false
   }
 
   setColors(palette: Palette): void {
@@ -199,19 +281,32 @@ export class GallowsScene {
     this.camera.updateProjectionMatrix()
   }
 
+  /** Move one part along its reveal by `dt` seconds. */
+  private advance(part: Part, dt: number): void {
+    if (!part.shown || part.progress >= 1) return
+    if (part.wait > 0) {
+      part.wait -= dt
+      return
+    }
+    part.progress = Math.min(part.progress + dt / part.seconds, 1)
+    part.object.visible = true
+    if (part.kind === 'pop') {
+      part.object.scale.setScalar(Math.max(easeOutBack(part.progress), 0.001))
+    } else {
+      // Drawn along its length from the pivot; the other axes stay full size.
+      part.object.scale.set(1, Math.max(easeOutCubic(part.progress), 0.001), 1)
+    }
+  }
+
   private loop = (): void => {
     this.frame = requestAnimationFrame(this.loop)
     this.timer.update()
     const dt = Math.min(this.timer.getDelta(), 0.1)
     const t = this.timer.getElapsed()
 
-    // Pop newly revealed parts in.
-    for (const part of this.parts) {
-      if (!part.shown || part.progress >= 1) continue
-      part.progress = Math.min(part.progress + dt / POP_SECONDS, 1)
-      part.object.visible = true
-      part.object.scale.setScalar(Math.max(easeOutBack(part.progress), 0.001))
-    }
+    // Draw the gallows and any newly earned body parts.
+    for (const part of this.gallowsParts) this.advance(part, dt)
+    for (const part of this.parts) this.advance(part, dt)
 
     // Idle sway, plus one full spin of the gallows when the round is won.
     let spin = 0
