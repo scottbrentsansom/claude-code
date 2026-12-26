@@ -7,7 +7,7 @@ import ThemePicker from './src/components/ThemePicker'
 import { ThemeProvider, useTheme } from './src/theme'
 import { WORDS, MAX_WRONG } from './src/words'
 import { WordSupply } from './src/urbanWord'
-import { definitionFor, type Definition } from './src/definition'
+import { definitionFor, hintFrom, type Definition } from './src/definition'
 import { tink, buzz, hooray, sadTrombone } from './src/feedback'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -31,15 +31,27 @@ function Game() {
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
-  const wrongCount = [...guessed].filter((l) => !word.includes(l)).length
+  // One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+  const [hintCost, setHintCost] = useState(0)
+  const [hintText, setHintText] = useState<string | null>(null)
+  const [hintBusy, setHintBusy] = useState(false)
+
+  const wrongCount = [...guessed].filter((l) => !word.includes(l)).length + hintCost
   const isWon = !loading && [...word].every((l) => guessed.has(l))
   const isLost = wrongCount >= MAX_WRONG
   const isOver = isWon || isLost
+  // Distinct letters of the word the player has not guessed yet.
+  const hiddenLetters = [...new Set(word)].filter((l) => !guessed.has(l))
+  // A hint can never lose the round, and the letter fallback can never win it.
+  const canHint = !loading && !isOver && hintCost === 0 && !hintBusy && wrongCount < MAX_WRONG - 1
 
   const newGame = useCallback(() => {
     const next = supply.take(wordRef.current)
     setWord(next)
     setGuessed(new Set())
+    setHintCost(0)
+    setHintText(null)
+    setHintBusy(false)
     if (urbanRef.current) void definitionFor(next) // warm the cache so the overlay can show it at once
   }, [])
 
@@ -83,6 +95,29 @@ function Game() {
     void (next ? AsyncStorage.setItem(URBAN_KEY, '1') : AsyncStorage.removeItem(URBAN_KEY)).catch(() => {})
   }
 
+  // With Urban Dictionary on, the hint is the word's definition (with the word masked);
+  // otherwise, or if there is no definition, it reveals one random letter.
+  const hint = async () => {
+    if (!canHint) return
+    const current = word
+    setHintBusy(true)
+    const entry = urbanOn ? await definitionFor(current) : null
+    if (wordRef.current !== current) return // a new round started while we waited
+    setHintBusy(false)
+    if (entry) {
+      setHintText(hintFrom(entry, current))
+    } else if (hiddenLetters.length >= 2) {
+      const pick = hiddenLetters[Math.floor(Math.random() * hiddenLetters.length)]
+      if (pick === undefined) return
+      setGuessed((g) => new Set(g).add(pick))
+    } else {
+      setHintText('No hint available for this word.')
+      return // nothing was given, so nothing is charged
+    }
+    setHintCost(1)
+    tink()
+  }
+
   const guess = (letter: string) => {
     if (loading || isOver || guessed.has(letter)) return
     const correct = word.includes(letter)
@@ -91,7 +126,7 @@ function Game() {
     if ([...word].every((l) => next.has(l))) {
       setWins((w) => w + 1)
       hooray()
-    } else if (!correct && [...next].filter((l) => !word.includes(l)).length >= MAX_WRONG) {
+    } else if (!correct && [...next].filter((l) => !word.includes(l)).length + hintCost >= MAX_WRONG) {
       setLosses((n) => n + 1)
       sadTrombone()
     } else if (correct) tink()
@@ -131,6 +166,7 @@ function Game() {
         })}
       </View>
 
+      {hintText !== null && <Text style={[dim, styles.hint]}>Hint: {hintText}</Text>}
 
       <View style={styles.keyboard}>
         {ALPHABET.map((letter) => {
@@ -171,6 +207,21 @@ function Game() {
 
       <ThemePicker />
 
+      <View style={styles.extras}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityState={{ disabled: !canHint }}
+        accessibilityHint="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+        disabled={!canHint}
+        onPress={() => void hint()}
+        style={[
+          styles.urban,
+          styles.hintBtn,
+          { borderColor: colors.fg, backgroundColor: colors.surface, opacity: canHint ? 1 : 0.5 },
+        ]}
+      >
+        <Text style={{ color: colors.fg, fontSize: 14 }}>{hintBusy ? 'Looking…' : 'Hint (costs a guess)'}</Text>
+      </Pressable>
       <Pressable
         accessibilityRole="switch"
         accessibilityState={{ checked: urbanOn }}
@@ -185,6 +236,7 @@ function Game() {
           Urban Dictionary (unmoderated): {urbanOn ? 'On' : 'Off'}
         </Text>
       </Pressable>
+      </View>
 
       {/* End-of-round overlay: the outcome, the word and its top Urban Dictionary definition. */}
       <Modal visible={isOver} transparent animationType="fade" onRequestClose={newGame}>
@@ -262,7 +314,10 @@ const styles = StyleSheet.create({
   muted: { fontSize: 16, opacity: 0.7, textAlign: 'center' },
   source: { fontSize: 12, opacity: 0.7 },
   link: { textDecorationLine: 'underline' },
-  urban: { marginTop: 12, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 2, borderRadius: 6, maxWidth: '100%' },
+  hint: { fontSize: 14, lineHeight: 19, textAlign: 'center', maxWidth: '100%' },
+  extras: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8, marginTop: 12, maxWidth: '100%' },
+  hintBtn: { marginTop: 0 },
+  urban: { marginTop: 0, paddingHorizontal: 12, paddingVertical: 7, borderWidth: 2, borderRadius: 6, maxWidth: '100%' },
   playAgain: { paddingHorizontal: 22, paddingVertical: 10, borderWidth: 2, borderRadius: 6 },
   keyboard: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, maxWidth: 9 * (KEY + 6) },
   key: { width: KEY, height: KEY, borderWidth: 2, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },

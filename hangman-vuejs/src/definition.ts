@@ -4,6 +4,7 @@
 const ENDPOINT = 'https://api.urbandictionary.com/v0/define'
 const TIMEOUT_MS = 4000
 const MAX_CHARS = 400
+const HINT_CHARS = 160
 const PERMALINK_PREFIX = 'https://www.urbandictionary.com/'
 
 export interface Definition {
@@ -18,6 +19,18 @@ export function cleanText(raw: string, max = MAX_CHARS): string {
   if (text.length <= max) return text
   const cut = text.slice(0, max)
   return cut.slice(0, Math.max(cut.lastIndexOf(' '), max / 2)).trimEnd() + '…'
+}
+
+/** Hide every occurrence of `word` in `text` (so a definition used as a hint does not give the word away). */
+export function maskWord(text: string, word: string): string {
+  if (word === '') return text
+  const escaped = word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  return text.replace(new RegExp(escaped, 'gi'), (match) => '•'.repeat(match.length))
+}
+
+/** A short, spoiler-free hint from a definition: capped at `max` characters, with the word masked. */
+export function hintFrom(definition: Definition, word: string, max = HINT_CHARS): string {
+  return maskWord(cleanText(definition.text, max), word)
 }
 
 /** The entry with the most thumbs up (the first one on a tie), as a Definition. */

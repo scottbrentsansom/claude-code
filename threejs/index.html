@@ -10,7 +10,10 @@
       <h1>ThreeHangman</h1>
       <p class="score" id="score"></p>
 
-      <div class="stage" id="stage" aria-label="3D hangman gallows. Drag to rotate."></div>
+      <div class="stage" id="stage" aria-label="3D hangman gallows. Drag to rotate.">
+        <!-- Floats over the bottom of the scene so a hint never makes the page taller. -->
+        <p class="hint" id="hint" hidden></p>
+      </div>
 
       <div class="word" id="word"></div>
 
@@ -20,6 +23,14 @@
         <label>Background <input id="pick-bg" type="color" /></label>
         <label>Text <input id="pick-fg" type="color" /></label>
         <button class="reset" id="reset" type="button">Reset</button>
+        <button
+          class="reset"
+          id="hint-btn"
+          type="button"
+          title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+        >
+          Hint (costs a guess)
+        </button>
         <button
           class="reset urban-toggle"
           id="urban"

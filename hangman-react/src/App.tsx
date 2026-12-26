@@ -4,7 +4,7 @@ import ColorPickers from './components/ColorPickers'
 import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
-import { definitionFor, type Definition } from './definition'
+import { definitionFor, hintFrom, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
@@ -26,15 +26,27 @@ export default function App() {
   const [wins, setWins] = useState(0)
   const [losses, setLosses] = useState(0)
 
-  const wrongCount = [...guessed].filter((l) => !word.includes(l)).length
+  // One hint per round. It costs a body part: `hintCost` counts as a wrong guess.
+  const [hintCost, setHintCost] = useState(0)
+  const [hintText, setHintText] = useState<string | null>(null)
+  const [hintBusy, setHintBusy] = useState(false)
+
+  const wrongCount = [...guessed].filter((l) => !word.includes(l)).length + hintCost
   const isWon = !loading && [...word].every((l) => guessed.has(l))
   const isLost = wrongCount >= MAX_WRONG
   const isOver = isWon || isLost
+  // Distinct letters of the word the player has not guessed yet.
+  const hiddenLetters = [...new Set(word)].filter((l) => !guessed.has(l))
+  // A hint can never lose the round, and the letter fallback can never win it.
+  const canHint = !loading && !isOver && hintCost === 0 && !hintBusy && wrongCount < MAX_WRONG - 1
 
   const newGame = useCallback(() => {
     const next = supply.take(wordRef.current)
     setWord(next)
     setGuessed(new Set())
+    setHintCost(0)
+    setHintText(null)
+    setHintBusy(false)
     if (urbanRef.current) void definitionFor(next) // warm the cache so the overlay can show it at once
   }, [])
 
@@ -50,12 +62,12 @@ export default function App() {
         setWins((w) => w + 1)
         playHooray()
       }
-      else if (!correct && [...next].filter((l) => !word.includes(l)).length >= MAX_WRONG) {
+      else if (!correct && [...next].filter((l) => !word.includes(l)).length + hintCost >= MAX_WRONG) {
         setLosses((n) => n + 1)
         playSadTrombone()
       }
     },
-    [loading, isOver, guessed, word],
+    [loading, isOver, guessed, word, hintCost],
   )
 
   // Keep the latest handlers reachable from one stable window listener.
@@ -72,6 +84,31 @@ export default function App() {
       cancelled = true
     }
   }, [isOver, word, urbanOn])
+
+  // With Urban Dictionary on, the hint is the word's definition (with the word masked);
+  // otherwise, or if there is no definition, it reveals one random letter.
+  async function hint(e: MouseEvent<HTMLButtonElement>) {
+    // Drop focus so Enter still starts the next round instead of pressing this button again.
+    e.currentTarget.blur()
+    if (!canHint) return
+    const current = word
+    setHintBusy(true)
+    const entry = urbanOn ? await definitionFor(current) : null
+    if (wordRef.current !== current || handlers.current.isOver) return // the round ended while we waited
+    setHintBusy(false)
+    if (entry) {
+      setHintText(hintFrom(entry, current))
+    } else if (hiddenLetters.length >= 2) {
+      const pick = hiddenLetters[Math.floor(Math.random() * hiddenLetters.length)]
+      if (pick === undefined) return
+      setGuessed((g) => new Set(g).add(pick))
+    } else {
+      setHintText('No hint available for this word.')
+      return // nothing was given, so nothing is charged
+    }
+    setHintCost(1)
+    playTink()
+  }
 
   function toggleUrban(e: MouseEvent<HTMLButtonElement>) {
     // Drop focus so Enter still starts the next round instead of pressing this button again.
@@ -129,6 +166,8 @@ export default function App() {
         ))}
       </div>
 
+      {hintText && <p className="hint">Hint: {hintText}</p>}
+
       <div className="keyboard">
         {ALPHABET.map((letter) => {
           const state = !guessed.has(letter) ? '' : word.includes(letter) ? ' correct' : ' wrong'
@@ -147,6 +186,16 @@ export default function App() {
 
       <ColorPickers />
 
+      <div className="extras">
+      <button
+        type="button"
+        className="hint-btn"
+        disabled={!canHint}
+        title="Reveals a letter, or the word's definition when Urban Dictionary is on. Costs one body part; one hint per round."
+        onClick={hint}
+      >
+        {hintBusy ? 'Looking…' : 'Hint (costs a guess)'}
+      </button>
       <button
         type="button"
         className="urban-toggle"
@@ -156,6 +205,7 @@ export default function App() {
       >
         Urban Dictionary (unmoderated): {urbanOn ? 'On' : 'Off'}
       </button>
+      </div>
 
       {isOver && (
         <div className="overlay" role="dialog" aria-modal="true" aria-label="Round over">

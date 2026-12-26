@@ -32,6 +32,12 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
 /* The three.js canvas fills this box; drag it to rotate the gallows. */
 .stage { position: relative; width: 100%; max-width: 520px; height: min(42vh, 340px); cursor: grab; touch-action: none; }
 .stage:active { cursor: grabbing; }
+.stage .hint {
+  position: absolute; left: 0.5rem; right: 0.5rem; bottom: 0.25rem; margin: 0; padding: 0.3rem 0.6rem;
+  font-size: 0.85rem; line-height: 1.3; text-align: center; pointer-events: none;
+  border-radius: 6px; background: color-mix(in srgb, var(--bg) 80%, transparent);
+}
+.stage .hint[hidden] { display: none; }
 .stage canvas { display: block; width: 100%; height: 100%; }
 
 .loading { min-height: 2.5rem; line-height: 2.5rem; opacity: 0.8; }
