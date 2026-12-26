@@ -5,7 +5,7 @@ import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom, type Definition } from './definition'
-import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
+import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -110,6 +110,17 @@ export default function App() {
     playTink()
   }
 
+  // Sound can be muted; the choice is remembered.
+  const [soundOn, setSoundOn] = useState(() => !isMuted())
+
+  function toggleSound(e: MouseEvent<HTMLButtonElement>) {
+    // Drop focus so Enter still starts the next round instead of pressing this button again.
+    e.currentTarget.blur()
+    const next = !soundOn
+    setSoundOn(next)
+    setMuted(!next)
+  }
+
   function toggleUrban(e: MouseEvent<HTMLButtonElement>) {
     // Drop focus so Enter still starts the next round instead of pressing this button again.
     e.currentTarget.blur()
@@ -204,6 +215,15 @@ export default function App() {
         onClick={toggleUrban}
       >
         Urban Dictionary (unmoderated): {urbanOn ? 'On' : 'Off'}
+      </button>
+      <button
+        type="button"
+        className="sound-toggle"
+        aria-pressed={soundOn}
+        title="Turn the game sounds on or off."
+        onClick={toggleSound}
+      >
+        Sound: {soundOn ? 'On' : 'Off'}
       </button>
       </div>
 

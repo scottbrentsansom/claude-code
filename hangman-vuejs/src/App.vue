@@ -6,13 +6,23 @@ import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom, type Definition } from './definition'
-import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
+import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
 // Urban Dictionary words and definitions are opt-in; the local word bank is the default.
 const urbanOn = ref(loadUrbanOptIn())
 const supply = new WordSupply(WORDS, urbanOn.value)
+
+// Sound can be muted; the choice is remembered.
+const soundOn = ref(!isMuted())
+
+function toggleSound(e: MouseEvent): void {
+  // Drop focus so Enter still starts the next round instead of pressing this button again.
+  if (e.currentTarget instanceof HTMLElement) e.currentTarget.blur()
+  soundOn.value = !soundOn.value
+  setMuted(!soundOn.value)
+}
 
 function toggleUrban(e: MouseEvent): void {
   // Drop focus so Enter still starts the next round instead of pressing this button again.
@@ -191,6 +201,15 @@ onUnmounted(() => window.removeEventListener('keydown', onKey))
     >
       Urban Dictionary (unmoderated): {{ urbanOn ? 'On' : 'Off' }}
     </button>
+    <button
+      type="button"
+      class="sound-toggle"
+      :aria-pressed="soundOn"
+      title="Turn the game sounds on or off."
+      @click="toggleSound"
+    >
+      Sound: {{ soundOn ? 'On' : 'Off' }}
+    </button>
     </div>
 
     <div v-if="isOver" class="overlay" role="dialog" aria-modal="true" aria-label="Round over">
@@ -261,14 +280,14 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
 .play-again:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .extras { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; max-width: 100%; }
 .hint { margin: 0; max-width: 100%; font-size: 0.9rem; line-height: 1.35; opacity: 0.85; }
-.hint-btn, .urban-toggle {
+.hint-btn, .urban-toggle, .sound-toggle {
   padding: 0.3rem 0.8rem; font-size: 0.9rem; cursor: pointer; max-width: 100%;
   border: 2px solid var(--fg); border-radius: 6px; background: var(--surface); color: var(--fg);
 }
-.hint-btn:hover:not(:disabled), .urban-toggle:hover { background: var(--fg); color: var(--bg); }
+.hint-btn:hover:not(:disabled), .urban-toggle:hover, .sound-toggle:hover { background: var(--fg); color: var(--bg); }
 .hint-btn:disabled { opacity: 0.5; cursor: default; }
-.urban-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
-.urban-toggle[aria-pressed='true']:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
+.urban-toggle[aria-pressed='true'], .sound-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
+.urban-toggle[aria-pressed='true']:hover, .sound-toggle[aria-pressed='true']:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard {
   display: grid; grid-template-columns: repeat(9, minmax(0, 2.6rem)); gap: 0.4rem; margin-top: 0.5rem;
   width: 100%; max-width: 26.6rem; /* shrink the keys on narrow screens instead of overflowing */

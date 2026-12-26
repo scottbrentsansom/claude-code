@@ -3,7 +3,7 @@ import { WORDS, MAX_WRONG } from './words'
 import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom } from './definition'
-import { playTink, playBuzz, playSadTrombone, playHooray } from './sound'
+import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
 import { GallowsScene } from './scene'
 import { applyTheme, isDefaultTheme, loadTheme, palette, DEFAULT_THEME, type Theme } from './theme'
 
@@ -32,6 +32,7 @@ const els = {
   pickFg: $<HTMLInputElement>('pick-fg'),
   reset: $<HTMLButtonElement>('reset'),
   urban: $<HTMLButtonElement>('urban'),
+  sound: $<HTMLButtonElement>('sound'),
   hint: $('hint'),
   hintBtn: $<HTMLButtonElement>('hint-btn'),
 }
@@ -73,6 +74,18 @@ els.urban.addEventListener('click', () => {
   renderUrbanToggle()
 })
 renderUrbanToggle()
+
+// Sound can be muted; the choice is remembered.
+function renderSoundToggle(): void {
+  els.sound.textContent = `Sound: ${isMuted() ? 'Off' : 'On'}`
+  els.sound.setAttribute('aria-pressed', String(!isMuted()))
+}
+els.sound.addEventListener('click', () => {
+  els.sound.blur() // so Enter still starts the next round instead of pressing this button again
+  setMuted(!isMuted())
+  renderSoundToggle()
+})
+renderSoundToggle()
 
 // Empty until the first word arrives (from Urban Dictionary, or the local bank as a fallback).
 let word = ''
