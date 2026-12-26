@@ -110,5 +110,5 @@ input[type='color'] {
 }
 .reset:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
 .reset:disabled { opacity: 0.5; cursor: default; }
-.urban-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
-.urban-toggle[aria-pressed='true']:hover:not(:disabled) { background: var(--fg-strong); border-color: var(--fg-strong); }
+.urban-toggle[aria-pressed='true'], .sound-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
+.urban-toggle[aria-pressed='true']:hover:not(:disabled), .sound-toggle[aria-pressed='true']:hover:not(:disabled) { background: var(--fg-strong); border-color: var(--fg-strong); }

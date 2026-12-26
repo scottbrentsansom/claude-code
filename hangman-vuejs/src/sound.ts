@@ -4,6 +4,39 @@ type Note = [frequency: number, seconds: number]
 
 let ctx: AudioContext | undefined
 
+// Mute switch, remembered in localStorage. While muted no sound is scheduled and no
+// AudioContext is created, and muting cuts off anything still playing.
+const MUTE_KEY = 'hangman-muted'
+
+function loadMuted(): boolean {
+  try {
+    return localStorage.getItem(MUTE_KEY) === '1'
+  } catch {
+    return false // storage blocked
+  }
+}
+
+let muted = loadMuted()
+
+export function isMuted(): boolean {
+  return muted
+}
+
+export function setMuted(on: boolean): void {
+  muted = on
+  try {
+    if (on) localStorage.setItem(MUTE_KEY, '1')
+    else localStorage.removeItem(MUTE_KEY)
+  } catch {
+    // storage blocked; the choice just won't be remembered
+  }
+  if (on && ctx) {
+    // Closing the context stops notes already scheduled, such as the sad trombone.
+    void ctx.close().catch(() => {})
+    ctx = undefined
+  }
+}
+
 // Browsers only allow audio after a user gesture, so create the context lazily
 // on the first sound. Older Safari only has the prefixed constructor.
 function audio(): AudioContext {
@@ -20,6 +53,7 @@ function audio(): AudioContext {
 // Short metallic "tink" for a correct guess.
 
 export function playTink(): void {
+  if (muted) return
   const ctx = audio()
 
   const now = ctx.currentTime
@@ -46,6 +80,7 @@ export function playTink(): void {
 // Short low "bzzt" for a wrong guess: two slightly detuned square waves
 // through a low-pass filter, so it buzzes without being harsh.
 export function playBuzz(): void {
+  if (muted) return
   const ctx = audio()
 
   const now = ctx.currentTime
@@ -77,6 +112,7 @@ export function playBuzz(): void {
 // notes (sawtooth through a sweeping low-pass filter for the "wah"), with
 // the last note held and wobbling. `delay` lets the final buzzer finish first.
 export function playSadTrombone(delay = 0.3): void {
+  if (muted) return
   const ctx = audio()
 
   const notes: Note[] = [
@@ -132,6 +168,7 @@ export function playSadTrombone(delay = 0.3): void {
 // on a held, sparkling chord) over a short burst of filtered noise for applause.
 // `delay` lets the correct-guess tink finish first.
 export function playHooray(delay = 0.25): void {
+  if (muted) return
   const ctx = audio()
   const start = ctx.currentTime + delay
 
