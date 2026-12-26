@@ -116,3 +116,6 @@ input[type='color'] {
   position: fixed; right: 8px; bottom: 4px; margin: 0;
   font-size: 0.7rem; opacity: 0.4; color: var(--fg); pointer-events: none; user-select: none;
 }
+/* Colours flipped: the hint button is filled with the text colour; hover shows the outline look. */
+#hint-btn { background: var(--fg); color: var(--bg); }
+#hint-btn:hover:not(:disabled) { background: var(--surface); color: var(--fg); }

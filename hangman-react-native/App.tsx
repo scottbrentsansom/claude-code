@@ -218,10 +218,10 @@ function Game() {
         style={[
           styles.urban,
           styles.hintBtn,
-          { borderColor: colors.fg, backgroundColor: colors.surface, opacity: canHint ? 1 : 0.5 },
+          { borderColor: colors.fg, backgroundColor: colors.fg, opacity: canHint ? 1 : 0.5 },
         ]}
       >
-        <Text style={{ color: colors.fg, fontSize: 14 }}>{hintBusy ? 'Looking…' : 'Hint (costs a guess)'}</Text>
+        <Text style={{ color: colors.bg, fontSize: 14 }}>{hintBusy ? 'Looking…' : 'Hint (costs a guess)'}</Text>
       </Pressable>
       <Pressable
         accessibilityRole="switch"

@@ -50,6 +50,9 @@ h1 { margin: 0; letter-spacing: 0.05em; font-size: min(2rem, 8vw); /* shrink on 
 }
 .hint-btn:hover:not(:disabled), .urban-toggle:hover, .sound-toggle:hover { background: var(--fg); color: var(--bg); }
 .hint-btn:disabled { opacity: 0.5; cursor: default; }
+/* Colours flipped: the hint button is filled with the text colour; hover shows the outline look. */
+.hint-btn { background: var(--fg); color: var(--bg); }
+.hint-btn:hover:not(:disabled) { background: var(--surface); color: var(--fg); }
 .urban-toggle[aria-pressed='true'], .sound-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
 .urban-toggle[aria-pressed='true']:hover, .sound-toggle[aria-pressed='true']:hover { background: var(--fg-strong); border-color: var(--fg-strong); }
 .keyboard {
