@@ -112,3 +112,7 @@ input[type='color'] {
 .reset:disabled { opacity: 0.5; cursor: default; }
 .urban-toggle[aria-pressed='true'], .sound-toggle[aria-pressed='true'] { background: var(--fg); color: var(--bg); }
 .urban-toggle[aria-pressed='true']:hover:not(:disabled), .sound-toggle[aria-pressed='true']:hover:not(:disabled) { background: var(--fg-strong); border-color: var(--fg-strong); }
+.build-id {
+  position: fixed; right: 8px; bottom: 4px; margin: 0;
+  font-size: 0.7rem; opacity: 0.4; color: var(--fg); pointer-events: none; user-select: none;
+}

@@ -1,5 +1,7 @@
 import java.awt.*;
 import java.awt.event.*;
+import java.io.IOException;
+import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -276,9 +278,33 @@ public class Hangman extends JFrame {
 
         root.add(right, BorderLayout.CENTER);
 
+        // Bottom-right corner: the build number, in small dim text.
+        JLabel buildLabel = new JLabel("build " + buildId(), SwingConstants.RIGHT);
+        buildLabel.setFont(new Font("SansSerif", Font.PLAIN, 10));
+        buildLabel.setForeground(new Color(110, 110, 130));
+        root.add(buildLabel, BorderLayout.SOUTH);
+
         setContentPane(root);
         pack();
         setLocationRelativeTo(null);
+    }
+
+    /**
+     * The build number "&lt;commit count&gt;_&lt;short hash&gt;", read from build.properties inside the
+     * jar (CI writes it). Running from plain class files, as in local development, gives "dev".
+     */
+    private static String buildId() {
+        try (InputStream in = Hangman.class.getResourceAsStream("/build.properties")) {
+            if (in != null) {
+                Properties p = new Properties();
+                p.load(in);
+                String v = p.getProperty("build");
+                if (v != null && !v.isBlank()) return v.trim();
+            }
+        } catch (IOException ignored) {
+            // fall through to "dev"
+        }
+        return "dev";
     }
 
     private String urbanLabel() {

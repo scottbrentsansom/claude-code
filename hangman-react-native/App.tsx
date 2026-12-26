@@ -9,6 +9,7 @@ import { WORDS, MAX_WRONG } from './src/words'
 import { WordSupply } from './src/urbanWord'
 import { definitionFor, hintFrom, type Definition } from './src/definition'
 import { tink, buzz, hooray, sadTrombone } from './src/feedback'
+import { BUILD_ID } from './src/build'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -277,6 +278,7 @@ function Game() {
           </View>
         </View>
       </Modal>
+      <Text style={[styles.buildId, { color: colors.fg }]}>build {BUILD_ID}</Text>
     </ScrollView>
   )
 }
@@ -298,6 +300,7 @@ export default function App() {
 const KEY = 38
 const styles = StyleSheet.create({
   game: { alignItems: 'center', gap: 12, paddingTop: 64, paddingBottom: 40, paddingHorizontal: 16 },
+  buildId: { fontSize: 11, opacity: 0.4, marginTop: 8 },
   title: { fontSize: 32, fontWeight: '700', letterSpacing: 1.6 },
   loading: { marginVertical: 8, height: 42, lineHeight: 42 },
   // Up to 12 letters always fit on one line: the slots shrink to the width available

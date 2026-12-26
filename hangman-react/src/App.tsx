@@ -6,6 +6,7 @@ import { WordSupply } from './urbanWord'
 import { loadUrbanOptIn, saveUrbanOptIn } from './urbanOptIn'
 import { definitionFor, hintFrom, type Definition } from './definition'
 import { playTink, playBuzz, playSadTrombone, playHooray, isMuted, setMuted } from './sound'
+import { BUILD_ID } from './build'
 
 const ALPHABET = 'abcdefghijklmnopqrstuvwxyz'.split('')
 
@@ -258,6 +259,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <span className="build-id">build {BUILD_ID}</span>
     </main>
   )
 }

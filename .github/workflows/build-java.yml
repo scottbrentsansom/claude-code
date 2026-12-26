@@ -25,6 +25,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # full history, so the commit count is right
 
       - uses: actions/setup-java@v4
         with:
@@ -36,6 +38,8 @@ jobs:
         run: |
           mkdir -p out
           javac -Xlint:all -d out hangman-java/Hangman.java
+          # Build number "<commit count>_<short hash>", read by the game at startup.
+          echo "build=$(git rev-list --count HEAD)_$(git rev-parse --short HEAD)" > out/build.properties
 
       - name: Package runnable jar
         run: jar --create --file Hangman.jar --main-class Hangman -C out .
@@ -45,6 +49,7 @@ jobs:
           jar --describe-module --file Hangman.jar 2>/dev/null || true
           unzip -p Hangman.jar META-INF/MANIFEST.MF
           unzip -l Hangman.jar | grep 'Hangman.class'
+          unzip -p Hangman.jar build.properties
 
       - uses: actions/upload-artifact@v4
         with:
